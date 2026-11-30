@@ -21,6 +21,7 @@ and are maintained by [Chudovo](https://chudovo.com/).
 | 11 | [SQL Server to PostgreSQL](cases/11-sql-server-to-postgresql/) | data access code and data on SQL Server 2022 | the same on PostgreSQL 17, data copied and verified | [EN](https://legacymodernizationhub.com/cases/sql-server-to-postgresql-migration/), [DE](https://legacy-modernisierung.de/fallbeispiele/sql-server-zu-postgresql-migration/) |
 | 12 | [AngularJS to Angular](cases/12-angularjs-to-angular/) | AngularJS 1.8.3 | Angular 22, standalone components and signals | [EN](https://legacymodernizationhub.com/cases/angularjs-to-angular-migration/), [DE](https://legacy-modernisierung.de/fallbeispiele/angularjs-zu-angular-migration/) |
 | 13 | [Saga instead of a database transaction](cases/13-saga-instead-of-distributed-transaction/) | one transaction in a monolith | three services, a saga with compensations (PostgreSQL) | [EN](https://legacymodernizationhub.com/cases/saga-pattern-example/), [DE](https://legacy-modernisierung.de/fallbeispiele/saga-muster-beispiel/) |
+| 14 | [Session state to Redis](cases/14-session-state-to-redis/) | a shop with its state in the memory of one process | the same shop on any number of instances, state in Redis | [EN](https://legacymodernizationhub.com/cases/session-state-to-redis/), [DE](https://legacy-modernisierung.de/fallbeispiele/session-state-nach-redis/) |
 
 ## License
 

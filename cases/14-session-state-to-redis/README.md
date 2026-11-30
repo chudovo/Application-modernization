@@ -48,11 +48,11 @@ Another Redis: set `SHOP_REDIS`. Every test uses its own key prefix.
 
 | Check | Where | Result |
 |---|---|---|
-| 8 scenarios, old shop, one server | CI | @@B1@@ |
-| 8 scenarios, new shop, one server | CI, Redis 7 | @@A1@@ |
-| 8 scenarios, new shop, two servers | CI, Redis 7 | @@A2@@ |
-| 8 scenarios, new shop, five servers | CI, Redis 7 | @@A5@@ |
-| 5 tests: instances replaced, added, Redis away, cookies, counters | CI, Redis 7 | @@AC@@ |
+| 8 scenarios, old shop, one server | CI | 8 / 8 |
+| 8 scenarios, new shop, one server | CI, Redis 7 | 8 / 8 |
+| 8 scenarios, new shop, two servers | CI, Redis 7 | 8 / 8 |
+| 8 scenarios, new shop, five servers | CI, Redis 7 | 8 / 8 |
+| 5 tests: instances replaced, added, Redis away, cookies, counters | CI, Redis 7 | 5 / 5 |
 
 Not verified:
 
@@ -115,7 +115,8 @@ and the two counters became `INCR` on a Redis key, which is atomic.
 
 Before, the session could not fail. Now it is a network call, and the default behaviour is the dangerous one: the
 session middleware treats a store it cannot reach as an **empty session**. The customer is not shown an error. They
-are shown an empty cart.
+are shown an empty cart. (Checked separately with a store that fails on every call: the application answers 200,
+reports the item as added, and returns an empty cart.)
 
 ```csharp
 app.UseSession();
