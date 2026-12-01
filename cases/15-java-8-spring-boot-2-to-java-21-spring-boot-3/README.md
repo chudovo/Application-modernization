@@ -84,14 +84,15 @@ the old server does.
 
 | Check | Where | Result |
 |---|---|---|
-| Contract, old version (JDK 8, Spring Boot 2.7.18) | local run, OpenJDK 8u514, PostgreSQL 17 | 22 / 22 |
-| Contract, new version (JDK 21, Spring Boot 3.5.16) | local run, OpenJDK 21.0.13, PostgreSQL 17 | 22 / 22 |
-| Hardening check, new version | local run | 1 / 1 |
-| Hardening check, old version | local run | 0 / 1 |
-| Contract, first port | local run | 11 / 22 |
-| Contract, old jar on the Java 21 runtime | local run | 20 / 22 |
+| Contract, old version (JDK 8, Spring Boot 2.7.18) | GitHub Actions, Temurin 8u514, PostgreSQL 17 | 22 / 22 |
+| Contract, new version (JDK 21, Spring Boot 3.5.16) | GitHub Actions, Temurin 21.0.13, PostgreSQL 17 | 22 / 22 |
+| Hardening check, new version | GitHub Actions | 1 / 1 |
+| Hardening check, old version | GitHub Actions | 0 / 1 |
+| Contract, first port | GitHub Actions | 11 / 22 |
+| Contract, old jar on the Java 21 runtime | GitHub Actions | 20 / 22 |
 
-The GitHub Actions workflow runs the same script; its results replace this table once it has run.
+The workflow runs `run.sh` for each row. The last three rows are expected failures and are printed for the record;
+the same numbers came out of a local run on OpenJDK 8u514 and 21.0.13.
 
 Not verified:
 

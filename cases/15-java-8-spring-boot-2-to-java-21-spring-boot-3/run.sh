@@ -35,4 +35,6 @@ for _ in $(seq 1 90); do
 done
 
 echo "== $version: $groups"
+rm -rf contract/target/surefire-reports
 (cd contract && JAVA_HOME="${JAVA21_HOME:?}" ORDERDESK_URL="http://localhost:$port" mvn -q -B test "-Dgroups=$groups")
+grep -h "Tests run" contract/target/surefire-reports/*.txt
