@@ -1,0 +1,81 @@
+name: case-15 Java 8 and Spring Boot 2 to Java 21 and Spring Boot 3
+
+on:
+  push:
+    paths: ["cases/15-java-8-spring-boot-2-to-java-21-spring-boot-3/**", ".github/workflows/case-15-java-8-spring-boot-2-to-java-21-spring-boot-3.yml"]
+  pull_request:
+    paths: ["cases/15-java-8-spring-boot-2-to-java-21-spring-boot-3/**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cases/15-java-8-spring-boot-2-to-java-21-spring-boot-3
+
+jobs:
+  contract:
+    name: Contract against ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [before, after]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: orderdesk
+          POSTGRES_PASSWORD: orderdesk
+          POSTGRES_DB: orderdesk
+        ports: ["54329:5432"]
+        options: --health-cmd "pg_isready -U orderdesk" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            21
+          cache: maven
+      - name: Contract
+        run: JAVA8_HOME="$JAVA_HOME_8_X64" JAVA21_HOME="$JAVA_HOME_21_X64" ./run.sh ${{ matrix.version }}
+      - name: Hardening (the new version has to pass; the old one fails, for the record)
+        run: |
+          JAVA8_HOME="$JAVA_HOME_8_X64" JAVA21_HOME="$JAVA_HOME_21_X64" ./run.sh ${{ matrix.version }} hardening \
+            || [ "${{ matrix.version }}" = before ]
+
+  for-the-record:
+    name: Expected to fail (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: old jar on the Java 21 runtime
+            version: before
+            runtime: "21"
+          - name: first port to Spring Boot 3
+            version: first-port
+            runtime: "21"
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: orderdesk
+          POSTGRES_PASSWORD: orderdesk
+          POSTGRES_DB: orderdesk
+        ports: ["54329:5432"]
+        options: --health-cmd "pg_isready -U orderdesk" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            21
+          cache: maven
+      - name: Contract (failures are the result)
+        run: |
+          JAVA8_HOME="$JAVA_HOME_8_X64" JAVA21_HOME="$JAVA_HOME_21_X64" ORDERDESK_RUNTIME_JAVA="$JAVA_HOME_21_X64" \
+            ./run.sh ${{ matrix.version }} 2>&1 | grep -E "^==|Tests run:|^\[ERROR\]   " | cut -c1-200 || true
