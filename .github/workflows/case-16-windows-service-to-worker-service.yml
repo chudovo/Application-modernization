@@ -1,0 +1,107 @@
+name: case-16 Windows service to Worker Service in a container
+
+on:
+  push:
+    paths: ["cases/16-windows-service-to-worker-service/**", ".github/workflows/case-16-windows-service-to-worker-service.yml"]
+  pull_request:
+    paths: ["cases/16-windows-service-to-worker-service/**"]
+  workflow_dispatch:
+
+jobs:
+  windows-service:
+    name: Scenarios against the old service, installed as a Windows service
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: cases/16-windows-service-to-worker-service
+    env:
+      DISPATCH_HOST: windows-service:Dispatch
+      DISPATCH_DATA: C:\Dispatch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build before/src/Dispatch.Service -c Release --nologo
+      - run: dotnet build tests/Dispatch.Tests --nologo
+      - name: Install and start the service
+        run: |
+          $exe = (Resolve-Path before/src/Dispatch.Service/bin/Release/net48/Dispatch.Service.exe).Path
+          sc.exe create Dispatch binPath= "$exe" start= demand
+          sc.exe start Dispatch
+          Start-Sleep -Seconds 3
+          sc.exe query Dispatch
+          "ANSI code page: " + [System.Text.Encoding]::GetEncoding(0).CodePage + " / ACP " + (Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage).ACP
+      - name: Scenarios
+        run: |
+          dotnet test tests/Dispatch.Tests --no-build --nologo --filter Kind=Scenario --logger "console;verbosity=detailed" | Select-String -Pattern "^\s+(Passed|Failed) ", "STOP", "Total tests", "Passed:", "Failed:", "Assert", "Expected", "Actual", "did not"
+          exit $LASTEXITCODE
+      - name: Killed in the middle of a file (for the record, the old service was never built for it)
+        continue-on-error: true
+        run: |
+          dotnet test tests/Dispatch.Tests --no-build --nologo --filter Kind=Kill --logger "console;verbosity=detailed" | Select-String -Pattern "^\s+(Passed|Failed) ", "Total tests", "Passed:", "Failed:", "did not", "Assert", "Expected", "Actual"
+          "KILL RECORD exit code $LASTEXITCODE"
+          "work:"; Get-ChildItem C:\Dispatch\work | ForEach-Object { $_.Name + " " + $_.Length }
+          "outbox, killed file:"; Get-ChildItem C:\Dispatch\outbox -Filter "*killed*" | ForEach-Object { $_.Name + " " + $_.Length }
+          exit 0
+      - name: What the service wrote to the event log
+        if: always()
+        run: |
+          Get-EventLog -LogName Application -Source Dispatch -Newest 8 | Format-Table TimeGenerated, EntryType, Message -Wrap
+          sc.exe stop Dispatch
+          sc.exe delete Dispatch
+
+  container:
+    name: Scenarios and container tests against the Worker Service image
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/16-windows-service-to-worker-service
+    env:
+      DISPATCH_HOST: container:dispatch
+      DISPATCH_IMAGE: dispatch:after
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: docker build -f after/Dockerfile -t dispatch:after .
+      - run: dotnet build tests/Dispatch.Tests --nologo
+      - name: Run the worker under restrictions and all tests against it
+        run: |
+          export DISPATCH_DATA=$RUNNER_TEMP/dispatch
+          ./run-container.sh dispatch:after "$DISPATCH_DATA"
+          dotnet test tests/Dispatch.Tests --no-build --nologo --logger "console;verbosity=detailed" | grep -E "^\s+(Passed|Failed) |STOP|Total tests|Passed:|Failed:|Assert|Expected|Actual|did not|still running"; result=${PIPESTATUS[0]}
+          docker images --format 'SIZE {{.Repository}}:{{.Tag}} {{.Size}}' | grep dispatch
+          echo "user in the container: $(docker inspect -f '{{.Config.User}}' dispatch)"
+          exit $result
+
+  first-port:
+    name: The same tests against the first port (expected to fail, for the record)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/16-windows-service-to-worker-service
+    env:
+      DISPATCH_HOST: container:dispatch
+      DISPATCH_IMAGE: dispatch:first-port
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: docker build -f first-port/Dockerfile -t dispatch:first-port .
+      - run: dotnet build tests/Dispatch.Tests --nologo
+      - name: Scenarios
+        run: |
+          export DISPATCH_DATA=$RUNNER_TEMP/dispatch
+          ./run-container.sh dispatch:first-port "$DISPATCH_DATA"
+          dotnet test tests/Dispatch.Tests --no-build --nologo --filter Kind=Scenario --logger "console;verbosity=detailed" | grep -E "^\s+(Passed|Failed) |STOP|Total tests|Passed:|Failed:" || true
+      - name: Killed in the middle of a file
+        run: |
+          export DISPATCH_DATA=$RUNNER_TEMP/dispatch
+          dotnet test tests/Dispatch.Tests --no-build --nologo --filter Kind=Kill | grep -E "Passed!|Failed!" || true
+      - name: Container tests
+        run: |
+          dotnet test tests/Dispatch.Tests --no-build --nologo --filter Kind=Container --logger "console;verbosity=detailed" | grep -E "^\s+(Passed|Failed) |STOP|Total tests|Passed:|Failed:" || true
