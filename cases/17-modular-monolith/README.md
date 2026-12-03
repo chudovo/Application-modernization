@@ -60,7 +60,7 @@ boundary were dropped. The join with the products table became a call to the cat
 |---|---|---|
 | An order over the credit limit is refused and changes nothing | 3 chairs are gone from stock, no order | the catalog committed the reservation before billing refused |
 | An order of an unknown customer is refused and changes nothing | 1 chair is gone | the same |
-| Ten orders at once against one credit limit leave one order | 1 order for 2 chairs, 10 chairs gone | the same, nine times |
+| Ten orders at once against one credit limit leave one order | 1 order for 2 chairs, 10 chairs gone | the same: four refused orders kept their chairs, then the shelf was empty |
 | A product that was ordered cannot be deleted | deleted; the order shows `(deleted product)` | the rule was a foreign key, and the key is gone |
 
 Not a failing scenario, but measured: listing the 20 orders of a customer (3 lines each) takes 61 SQL commands
@@ -103,7 +103,26 @@ server (`catalog_module`, `orders_module`, `billing_module`, `shop_app`) and lea
 
 ## What is verified, and what is not
 
-The table is filled in from the CI run.
+| Check | Where | Result |
+|---|---|---|
+| Contract of 24 scenarios, monolith | CI, PostgreSQL 17 | 24 / 24 |
+| Contract of 24 scenarios, modular monolith | CI | 24 / 24 |
+| Contract of 24 scenarios, first split | CI, a job of its own | 20 / 24 |
+| Boundary tests: references between assemblies, public types, foreign keys, rights of the four roles on the five tables, a join into another schema | CI | 11 / 11 |
+| Each module started alone, on a database with only its schema | CI | 3 / 3 |
+| What the first split does in the failing scenarios | CI | 3 / 3 |
+| SQL commands per request, all three versions | CI | see below |
+
+| SQL commands | Monolith | First split | Modular monolith |
+|---|---|---|---|
+| Place an order of 3 lines | 12 | 9 | 9 |
+| Read one order | 1 | 4 | 2 |
+| List 20 orders of 3 lines each | 1 | 61 | 2 |
+| Pay an invoice | 4 | 4 | 4 |
+
+Two things were tried by hand and are not part of the test run. With the monolith's join put back into the orders
+module (`JOIN catalog.products`), the code compiles and 12 of the 24 scenarios fail with PostgreSQL error 42501,
+permission denied. And `work.For<Shop.Catalog.Marker>()` inside `Shop.Orders` does not compile (CS0122).
 
 Not verified:
 
@@ -124,3 +143,8 @@ Not verified:
   model, a reporting schema, or calls to several contracts.
 - **Size.** Three modules and five tables. The boundaries of a real monolith are not this obvious, and finding
   them is most of the work.
+
+## Write-up
+
+- English: https://legacymodernizationhub.com/cases/modular-monolith-example/
+- German: https://legacy-modernisierung.de/fallbeispiele/modularer-monolith-beispiel/
