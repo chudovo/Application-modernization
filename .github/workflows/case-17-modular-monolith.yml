@@ -1,0 +1,64 @@
+name: case-17 Modular monolith
+
+on:
+  push:
+    paths: ["cases/17-modular-monolith/**", ".github/workflows/case-17-modular-monolith.yml"]
+  pull_request:
+    paths: ["cases/17-modular-monolith/**"]
+  workflow_dispatch:
+
+env:
+  SHOP_PG: Host=localhost;Port=5432;Username=postgres;Password=ci_only
+
+jobs:
+  tests:
+    name: Contract for the monolith and the modular monolith, boundaries, modules alone, measurements
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: ci_only }   # a throwaway server that lives for one job, not a secret
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: cases/17-modular-monolith
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/Shop.Tests --nologo -v q
+      - name: Contract against the monolith
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~Contract_Monolith"
+      - name: Contract against the modular monolith
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~Contract_ModularMonolith"
+      - name: Module boundaries in the assemblies and in the database
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~Boundaries"
+      - name: Each module on its own
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~ModulesAlone"
+      - name: What the first split does, and database commands per request
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~Measurements" --logger "console;verbosity=detailed" | grep -E "RESULT|Failed|Passed|Total tests|error" ; exit ${PIPESTATUS[0]}
+
+  first-split:
+    name: The same contract against the first split (expected to fail, for the record)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: ci_only }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: cases/17-modular-monolith
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Contract against the first split
+        run: |
+          dotnet test tests/Shop.Tests --nologo --filter "Category=FirstSplit" | grep -E "\[FAIL\]|Failed!|Passed!" | tee result.txt
+          # The job documents the failures. It turns red only if the first split stops failing the way the README says.
+          grep -q "Failed: *4, Passed: *20" result.txt
