@@ -1,0 +1,28 @@
+name: case-18 Table partitioning
+
+on:
+  push:
+    paths: ["cases/18-table-partitioning/**", ".github/workflows/case-18-table-partitioning.yml"]
+  pull_request:
+    paths: ["cases/18-table-partitioning/**"]
+  workflow_dispatch:
+
+jobs:
+  partitioning:
+    name: Contract, compatibility matrix, rollout under load, pitfalls and measurements on PostgreSQL 17
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: ci_only }   # a throwaway server that lives for one job, not a secret
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      EVENTLOG_PG: Host=localhost;Port=5432;Username=postgres;Password=ci_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/EventLog.Tests --nologo --logger "console;verbosity=detailed" | grep -E "CONTRACT|MATRIX|ROLLOUT|PITFALL|MEASURE|Failed|Passed|Total tests|error" ; exit ${PIPESTATUS[0]}
+        working-directory: cases/18-table-partitioning
