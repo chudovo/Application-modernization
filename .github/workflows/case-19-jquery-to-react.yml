@@ -1,0 +1,33 @@
+name: case-19 jQuery to React
+
+on:
+  push:
+    paths: ["cases/19-jquery-to-react/**", ".github/workflows/case-19-jquery-to-react.yml"]
+  pull_request:
+    paths: ["cases/19-jquery-to-react/**"]
+  workflow_dispatch:
+
+jobs:
+  browser-tests:
+    name: The same browser tests against jQuery 1.12, the first React port and the finished React 19 version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: jQuery application (no build step)
+        run: npm ci
+        working-directory: cases/19-jquery-to-react/before
+      - name: React application
+        run: npm ci && npm run build
+        working-directory: cases/19-jquery-to-react/after
+      - name: First React port, as written and on the finished request layer
+        run: npm ci && npm run build && npm run build:with-request-layer
+        working-directory: cases/19-jquery-to-react/first-port
+      - name: Browser tests against the jQuery application and the finished React one
+        run: npm ci && npx playwright install --with-deps chromium && npx playwright test --trace off
+        working-directory: cases/19-jquery-to-react/e2e
+      - name: The first port fails the way the README says
+        run: node first-port.js
+        working-directory: cases/19-jquery-to-react/e2e

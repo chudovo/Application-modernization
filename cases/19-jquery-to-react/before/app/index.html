@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="csrf-token" content="__CSRF__">
+  <title>Order entry</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="busy" data-test="busy" style="display: none">Working…</div>
+  <div id="session-expired" data-test="session-expired" style="display: none">Your session has expired. <a href="/login">Sign in again</a></div>
+
+  <h1>Order entry</h1>
+
+  <p><label>Search by customer <input id="search" data-test="search" autocomplete="off"></label></p>
+  <table>
+    <thead><tr><th>Customer</th><th>Total</th><th></th><th>Note</th><th></th></tr></thead>
+    <tbody id="orders"></tbody>
+  </table>
+  <p id="message" data-test="message"></p>
+
+  <h2>New order</h2>
+  <form id="order-form">
+    <p>
+      <label>Customer <input id="customer" data-test="customer-name" autocomplete="off"></label>
+      <span class="error" id="error-customer" data-test="error-customer"></span>
+    </p>
+    <p><label><input type="checkbox" id="express" data-test="express"> Express delivery</label></p>
+    <p><label>Note <textarea id="note" data-test="note" rows="2"></textarea></label></p>
+    <table>
+      <thead><tr><th>Article</th><th>Quantity</th><th>Price</th><th>Amount</th><th></th></tr></thead>
+      <tbody id="lines"></tbody>
+    </table>
+    <p>
+      <button type="button" id="add-line" data-test="add-line">Add line</button>
+      <span class="error" id="error-lines" data-test="error-lines"></span>
+    </p>
+    <p>Total: <strong id="total" data-test="total"></strong></p>
+    <button type="submit" id="save" data-test="save">Save</button>
+  </form>
+
+  <script src="vendor/jquery/dist/jquery.min.js"></script>
+  <script src="site.js"></script>
+  <script src="orders.js"></script>
+</body>
+</html>

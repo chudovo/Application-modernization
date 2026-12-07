@@ -1,0 +1,21 @@
+{
+  "name": "orders-react-first-port",
+  "private": true,
+  "type": "module",
+  "description": "The first React port: the screen translated the way it looks, kept here so that the tests can show what it misses.",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "build:with-request-layer": "tsc --noEmit && REQUEST_LAYER=finished vite build --outDir dist-with-request-layer"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

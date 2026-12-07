@@ -1,0 +1,12 @@
+{
+  "name": "orders-e2e",
+  "private": true,
+  "description": "The same browser tests against the jQuery application, the first React port and the finished one.",
+  "scripts": {
+    "test": "playwright test",
+    "first-port": "node first-port.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

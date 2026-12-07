@@ -1,0 +1,7 @@
+body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 60rem; }
+table { border-collapse: collapse; }
+th, td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid #ddd; }
+input, textarea { font: inherit; }
+.error { color: #b00020; }
+#busy, [data-test="busy"] { position: fixed; top: 0.5rem; right: 0.5rem; background: #ffe9a8; padding: 0.25rem 0.75rem; }
+#session-expired, [data-test="session-expired"] { background: #ffd6d6; padding: 0.5rem 0.75rem; }

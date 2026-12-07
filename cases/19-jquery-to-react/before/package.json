@@ -1,0 +1,8 @@
+{
+  "name": "orders-jquery",
+  "private": true,
+  "description": "The jQuery application. No build step: the browser loads these files as they are.",
+  "dependencies": {
+    "jquery": "1.12.4"
+  }
+}

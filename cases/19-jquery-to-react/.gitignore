@@ -1,0 +1,5 @@
+node_modules/
+dist/
+dist-with-request-layer/
+test-results/
+playwright-report/
