@@ -71,7 +71,7 @@ second=$(kubectl get pods -l job-name=k3 --field-selector=status.phase=Succeeded
 kubectl logs "$second"
 expect_billed 40
 
-say "K4 The schedule starts a run by itself, and no second one while it is running"
+say "K4 The schedule starts a run by itself, holds the next one back while it is running, and starts it afterwards"
 reset 30
 work_per_order 3000       # the run takes about 90 seconds, so at least one more scheduled minute passes during it
 kubectl patch cronjob billing-nightly --type merge -p '{"spec":{"schedule":"* * * * *"}}' >/dev/null
@@ -82,15 +82,25 @@ for _ in $(seq 1 90); do
 done
 [ -n "$scheduled" ] || fail "the schedule did not start a Job within 90 seconds"
 echo "started by the schedule: $scheduled at $(date -u +%H:%M:%S) UTC"
-most=1
 while [ "$(kubectl get job "$scheduled" -o jsonpath='{.status.succeeded}')" != "1" ]; do
   [ -z "$(kubectl get job "$scheduled" -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}')" ] || fail "the scheduled Job failed"
-  count=$(kubectl get jobs -o name | wc -l); [ "$count" -gt "$most" ] && most=$count
   sleep 2
 done
-echo "finished at $(date -u +%H:%M:%S) UTC; most Jobs in existence during the run: $most"
 kubectl patch cronjob billing-nightly --type merge -p '{"spec":{"suspend":true}}' >/dev/null
-[ "$most" -eq 1 ] || fail "a second Job was started while the first was running"
+sleep 5
+kubectl wait --for=condition=complete jobs --all --timeout=120s >/dev/null
+started=$(kubectl get job "$scheduled" -o jsonpath='{.status.startTime}')
+finished=$(kubectl get job "$scheduled" -o jsonpath='{.status.completionTime}')
+echo "ran from $started to $finished"
+# The minute that passed during the run: the controller must have refused it, and may start it late afterwards.
+kubectl get events --field-selector reason=JobAlreadyActive -o jsonpath='{range .items[*]}{.reason}: {.message}{"\n"}{end}' | sort -u
+[ -n "$(kubectl get events --field-selector reason=JobAlreadyActive -o name)" ] || fail "no JobAlreadyActive event: the controller never had to hold a run back"
+for other in $(kubectl get jobs -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | grep -v "^$scheduled$"); do
+  other_started=$(kubectl get job "$other" -o jsonpath='{.status.startTime}')
+  echo "next run $other started at $other_started"
+  [[ "$other_started" > "$finished" || "$other_started" == "$finished" ]] || fail "$other was started while $scheduled was running"
+  kubectl logs "job/$other"
+done
 expect_billed 30
 kubectl patch cronjob billing-nightly --type merge -p '{"spec":{"schedule":"30 0 * * *","suspend":false}}' >/dev/null
 
