@@ -1,0 +1,69 @@
+# The nightly billing run as a Kubernetes CronJob. Every setting below replaces something that Task Scheduler,
+# or the fact that there was only one server, used to guarantee without being asked.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: billing-nightly
+spec:
+  schedule: "30 0 * * *"
+  # Without this the schedule is read in the time zone of the control plane, in practice UTC.
+  # It decides when the run starts. It does not change the clock inside the container.
+  timeZone: Europe/Berlin
+  # Do not start a run while the previous one is still going. This is a best effort of the controller, not a
+  # guarantee: the job takes its own lock in the database as well.
+  concurrencyPolicy: Forbid
+  # A run that could not start on time may still start up to six hours late. After that it is skipped, and the
+  # next night bills both days.
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      # Try a failed run three more times, then mark the Job as failed. That is the state to alert on.
+      backoffLimit: 3
+      # A run that hangs is stopped after an hour.
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          # Never: every attempt is a new pod, and the log of the failed one stays readable.
+          restartPolicy: Never
+          terminationGracePeriodSeconds: 30
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1654
+            runAsGroup: 1654
+            fsGroup: 1654
+          containers:
+            - name: billing
+              image: billing:after          # your registry and a fixed tag here
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: BILLING_DB
+                  valueFrom:
+                    secretKeyRef: { name: billing-db, key: connection }
+                - name: BILLING_EXPORT_DIR
+                  value: /data/export
+                - name: BILLING_TIME_ZONE
+                  value: Europe/Berlin
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: { drop: ["ALL"] }
+              resources:
+                requests: { cpu: 100m, memory: 128Mi }
+                limits: { memory: 256Mi }
+              volumeMounts:
+                - { name: export, mountPath: /data/export }
+          volumes:
+            - name: export
+              persistentVolumeClaim: { claimName: billing-export }
+---
+# The folder accounting collects from. On the old server this was C:\Billing\export.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: billing-export
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests: { storage: 1Gi }

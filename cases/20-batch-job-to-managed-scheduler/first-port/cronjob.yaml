@@ -1,0 +1,26 @@
+# The first port: the line from Task Scheduler, written as a CronJob. Everything else is the default.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: billing-nightly
+spec:
+  schedule: "30 0 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: billing
+              image: billing:first-port
+              env:
+                - name: BILLING_DB
+                  valueFrom:
+                    secretKeyRef: { name: billing-db, key: connection }
+                - name: BILLING_EXPORT_DIR
+                  value: /data/export
+              volumeMounts:
+                - { name: export, mountPath: /data/export }
+          volumes:
+            - name: export
+              persistentVolumeClaim: { claimName: billing-export }

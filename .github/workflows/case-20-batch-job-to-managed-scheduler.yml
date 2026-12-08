@@ -1,0 +1,175 @@
+name: case-20 Batch job to a managed scheduler
+
+on:
+  push:
+    paths: ["cases/20-batch-job-to-managed-scheduler/**", ".github/workflows/case-20-batch-job-to-managed-scheduler.yml"]
+  pull_request:
+    paths: ["cases/20-batch-job-to-managed-scheduler/**"]
+  workflow_dispatch:
+
+jobs:
+  windows-server:
+    name: The old job on a Windows server, and under Task Scheduler
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: cases/20-batch-job-to-managed-scheduler
+    env:
+      BILLING_DATA: C:\Billing
+      PGPASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: The server as it was, clock and database in German time
+        run: |
+          tzutil /s "W. Europe Standard Time"
+          $service = Get-Service postgresql* | Select-Object -First 1
+          Set-Service $service.Name -StartupType Manual
+          Start-Service $service.Name
+          $psql = Join-Path $env:PGBIN psql.exe
+          & $psql -U postgres -c "CREATE ROLE billing LOGIN PASSWORD 'billing'" -c "CREATE DATABASE billing OWNER billing" -c "ALTER DATABASE billing SET timezone TO 'Europe/Berlin'"
+          & $psql -U postgres -d billing -Atc "SELECT version()" -c "SHOW timezone"
+          "Server time zone: " + (Get-TimeZone).Id + ", now " + (Get-Date -Format "yyyy-MM-dd HH:mm")
+      - run: dotnet build before/src/Billing.Nightly -c Release --nologo
+      - run: dotnet build tests/Billing.Tests --nologo
+      - name: Scenarios
+        run: |
+          $env:BILLING_HOST = "exe:" + (Resolve-Path before/src/Billing.Nightly/bin/Release/net48/Billing.Nightly.exe).Path
+          dotnet test tests/Billing.Tests --no-build --nologo --filter Kind=Scenario --logger "console;verbosity=detailed" | Select-String -Pattern "^\s+(Passed|Failed) ", "Total tests", "Passed:", "Failed:", "Assert", "Expected", "Actual", "Error Message"
+          exit $LASTEXITCODE
+      - name: Platform tests (for the record, the old job was never built for them)
+        run: |
+          $env:BILLING_HOST = "exe:" + (Resolve-Path before/src/Billing.Nightly/bin/Release/net48/Billing.Nightly.exe).Path
+          dotnet test tests/Billing.Tests --no-build --nologo --filter Kind=Platform --logger "console;verbosity=detailed" | Select-String -Pattern "^\s+(Passed|Failed) ", "RECORD", "Total tests", "Passed:", "Failed:"
+          "PLATFORM RECORD exit code $LASTEXITCODE"
+          "nightly.log, last lines:"; Get-Content C:\Billing\logs\nightly.log -Tail 6 | ForEach-Object { $_.Substring(0, [Math]::Min(220, $_.Length)) }
+          exit 0
+      - name: Under Task Scheduler, started twice in a row
+        run: |
+          $psql = Join-Path $env:PGBIN psql.exe
+          $env:PGPASSWORD = "billing"
+          $env:PGCLIENTENCODING = "UTF8"
+          Remove-Item C:\Billing\* -Recurse -Force
+          & $psql -U billing -d billing -q -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" -f db/schema.sql
+          & $psql -U billing -d billing -q -v ON_ERROR_STOP=1 -c "INSERT INTO customers (id, name) VALUES (1, 'Nordwind AG')" -c "INSERT INTO orders (id, customer_id, status, delivered_at) SELECT n, 1, 'delivered', date_trunc('day', now()) - interval '12 hours' + n * interval '1 minute' FROM generate_series(1, 20) AS n" -c "INSERT INTO order_lines (order_id, position, sku, quantity, unit_price) SELECT n, 1, 'A-100', 1, 10 * n FROM generate_series(1, 20) AS n"
+
+          $exe = (Resolve-Path before/src/Billing.Nightly/bin/Release/net48/Billing.Nightly.exe).Path
+          # The work per order takes 300 ms, so that the second start arrives while the first run is going.
+          Set-Content C:\Billing\run-nightly.cmd "@echo off`r`nset BILLING_ORDER_DELAY_MS=300`r`n`"$exe`""
+          schtasks /create /tn "Billing Nightly" /tr "C:\Billing\run-nightly.cmd" /sc daily /st 00:30 /ru SYSTEM /f
+          "MultipleInstances: " + (Get-ScheduledTask -TaskName "Billing Nightly").Settings.MultipleInstances
+
+          schtasks /run /tn "Billing Nightly"
+          Start-Sleep -Seconds 2
+          "State after the first start: " + (Get-ScheduledTask -TaskName "Billing Nightly").State
+          schtasks /run /tn "Billing Nightly"
+          "Exit code of the second schtasks /run: $LASTEXITCODE"
+          Start-Sleep -Seconds 1
+          "Copies of the job running: " + @(Get-Process Billing.Nightly -ErrorAction SilentlyContinue).Count
+
+          $deadline = (Get-Date).AddSeconds(90)
+          while ((Get-ScheduledTask -TaskName "Billing Nightly").State -eq "Running" -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+          $info = Get-ScheduledTaskInfo -TaskName "Billing Nightly"
+          "State: " + (Get-ScheduledTask -TaskName "Billing Nightly").State + ", last result: " + $info.LastTaskResult
+          $billed = & $psql -U billing -d billing -Atc "SELECT count(*) || ' invoices for ' || count(DISTINCT order_id) || ' orders, ' || (SELECT count(*) FROM orders WHERE invoice_id IS NULL) || ' orders left' FROM invoices"
+          "TASK SCHEDULER RECORD: $billed"
+          Get-Content C:\Billing\logs\nightly.log
+          Get-ChildItem C:\Billing\export, C:\Billing\state | ForEach-Object { $_.FullName + " " + $_.Length }
+          schtasks /delete /tn "Billing Nightly" /f
+          if ($billed -ne "20 invoices for 20 orders, 0 orders left") { exit 1 }
+
+  container:
+    name: All tests against the finished image
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/20-batch-job-to-managed-scheduler
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: billing, POSTGRES_PASSWORD: billing, POSTGRES_DB: billing }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U billing" --health-interval 5s --health-retries 20
+    env:
+      BILLING_HOST: image:billing:after
+      BILLING_MIGRATION: after/db/migrate.sql
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: docker build -f after/Dockerfile -t billing:after .
+      - run: dotnet build tests/Billing.Tests --nologo
+      - name: Scenarios, platform tests and container tests
+        run: |
+          export BILLING_DATA=$RUNNER_TEMP/billing
+          psql "postgresql://billing:billing@localhost/billing" -Atc "SHOW timezone"
+          dotnet test tests/Billing.Tests --no-build --nologo --logger "console;verbosity=detailed" | grep -E "^\s+(Passed|Failed) |RECORD|Total tests|Passed:|Failed:|Assert|Expected|Actual|Error Message"; result=${PIPESTATUS[0]}
+          docker images --format 'SIZE {{.Repository}}:{{.Tag}} {{.Size}}' | grep billing
+          echo "user in the image: $(docker inspect -f '{{.Config.User}}' billing:after)"
+          exit $result
+      - name: The same image on the base without time zone data (for the record)
+        run: |
+          docker build -q -f after/Dockerfile --build-arg RUNTIME_TAG=10.0-noble-chiseled -t billing:no-tzdata .
+          docker run --rm --network host -e BILLING_DB="Host=localhost;Database=billing;Username=billing;Password=billing" -e BILLING_EXPORT_DIR=/tmp billing:no-tzdata | cut -c1-260; echo "NO TZDATA RECORD exit code ${PIPESTATUS[0]}"
+
+  first-port:
+    name: The same tests against the first port (must fail exactly as the README says)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/20-batch-job-to-managed-scheduler
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: billing, POSTGRES_PASSWORD: billing, POSTGRES_DB: billing }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U billing" --health-interval 5s --health-retries 20
+    env:
+      BILLING_HOST: image:billing:first-port
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: docker build -f first-port/Dockerfile -t billing:first-port .
+      - run: dotnet build tests/Billing.Tests --nologo
+      - name: Scenarios, the container as the scheduler starts it
+        run: BILLING_DATA=$RUNNER_TEMP/billing ./expect-passed.sh Scenario "08"
+      - name: Scenarios, with TZ=Europe/Berlin set on the container
+        run: BILLING_DATA=$RUNNER_TEMP/billing BILLING_EXTRA_ENV="TZ=Europe/Berlin" ./expect-passed.sh Scenario "01 02 03 08 09 10 11"
+      - name: Platform and container tests, with TZ=Europe/Berlin
+        run: |
+          export BILLING_DATA=$RUNNER_TEMP/billing BILLING_EXTRA_ENV="TZ=Europe/Berlin"
+          ./expect-passed.sh Platform ""
+          ./expect-passed.sh Container ""
+      - name: TZ=Europe/Berlin on a base image without time zone data (for the record)
+        run: |
+          docker build -q -f first-port/Dockerfile --build-arg RUNTIME_TAG=10.0-noble-chiseled -t billing:first-port-no-tzdata .
+          echo "UTC now: $(date -u '+%Y-%m-%d %H:%M:%S')"
+          echo "with time zone data:"; docker run --rm --network host -e TZ=Europe/Berlin billing:first-port 2>/dev/null | head -1
+          echo "without:";             docker run --rm --network host -e TZ=Europe/Berlin billing:first-port-no-tzdata 2>/dev/null | head -1
+
+  kubernetes:
+    name: The CronJob manifest on Kubernetes (kind)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/20-batch-job-to-managed-scheduler
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f after/Dockerfile -t billing:after .
+      - name: A cluster with the image in it
+        run: |
+          kind version
+          kind create cluster --wait 180s
+          kind load docker-image billing:after
+          kubectl version
+      - name: Verify
+        run: ./k8s/verify.sh
+      - name: What the cluster looked like at the end
+        if: always()
+        run: kubectl get cronjobs,jobs,pods -o wide; kubectl get events --sort-by=.lastTimestamp | tail -40
