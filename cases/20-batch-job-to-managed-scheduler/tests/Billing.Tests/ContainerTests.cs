@@ -20,16 +20,19 @@ public class ContainerTests : NightlyJobTests
         run.Terminate();
         var stopped = run.Wait();
         var billedAtStop = Db.Invoices().Count;
+        var halfDone = Db.Scalar<long>("SELECT count(*) FROM invoices i WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.invoice_id = i.id)");
 
-        Console.WriteLine($"RECORD C1: stopped after {watch.Elapsed.TotalSeconds:0.0} s with exit code {stopped.ExitCode}, {billedAtStop} of 20 orders billed");
+        var next = JobRun.Run("2026-12-02 00:36");
+        Console.WriteLine($"RECORD C1: stopped after {watch.Elapsed.TotalSeconds:0.0} s with exit code {stopped.ExitCode}, {billedAtStop} invoices for 20 orders, " +
+            $"{halfDone} of them without the mark on the order; {Db.Invoices().Count} invoices after the next run");
+
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"The stop took {watch.Elapsed.TotalSeconds:0.0} s.");
         // Exit code 0 would tell the scheduler that the night is done.
         Assert.NotEqual(0, stopped.ExitCode);
         Assert.NotEqual(137, stopped.ExitCode);
         Assert.InRange(billedAtStop, 4, 19);
-        Assert.Equal(0L, Db.Scalar<long>("SELECT count(*) FROM invoices i WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.invoice_id = i.id)"));
-
-        Assert.Equal(0, JobRun.Run("2026-12-02 00:36").ExitCode);
+        Assert.Equal(0L, halfDone);
+        Assert.Equal(0, next.ExitCode);
         Db.AssertBilledExactlyOnce(Enumerable.Range(1, 20).ToArray());
         Assert.Equal(21, ExportFolder.Lines("2026-12-01").Length);
     }

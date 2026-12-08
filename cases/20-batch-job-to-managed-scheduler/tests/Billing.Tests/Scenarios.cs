@@ -89,6 +89,20 @@ public class Scenarios : NightlyJobTests
         Assert.All(Db.Invoices(), invoice => Assert.Equal("2026-07-14", invoice.Day));
     }
 
+    [Fact(DisplayName = "12 The day the clocks go back has 25 hours, and all of them are billed")]
+    public void Day_of_25_hours()
+    {
+        Db.Delivered(1, "2026-10-25 00:30");   // still summer time: 24 October, 22:30 in UTC
+        Db.Delivered(2, "2026-10-25 02:30");   // the hour that happens twice
+        Db.Delivered(3, "2026-10-25 23:30");   // winter time: 22:30 in UTC, 24 hours after the first order
+        Db.Delivered(4, "2026-10-26 00:10");
+
+        JobRun.Run("2026-10-26 00:30");
+
+        Assert.Equal([1, 2, 3], Db.BilledOrders());
+        Assert.All(Db.Invoices(), invoice => Assert.Equal("2026-10-25", invoice.Day));
+    }
+
     [Fact(DisplayName = "06 A second run in the same night changes nothing")]
     public void Second_run_same_night()
     {
