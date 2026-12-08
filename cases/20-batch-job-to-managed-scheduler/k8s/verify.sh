@@ -12,7 +12,7 @@ fail() { echo "FAILED: $*"; kubectl get jobs,pods; exit 1; }
 # An empty database with the old tables, the migration, and $1 orders delivered yesterday.
 reset() {
   kubectl delete jobs --all --wait=true >/dev/null
-  sql -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;" < /dev/null
+  sql -c "SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;" < /dev/null
   sql < db/schema.sql
   sql < after/db/migrate.sql
   sql -v n="$1" <<'SQL'
@@ -102,7 +102,7 @@ kubectl create job k5 --from=cronjob/billing-nightly
 kubectl wait --for=condition=failed job/k5 --timeout=300s
 kubectl get pods -l job-name=k5
 echo "pods failed: $(kubectl get job k5 -o jsonpath='{.status.failed}'), reason: $(kubectl get job k5 -o jsonpath='{.status.conditions[?(@.type=="Failed")].reason}')"
-kubectl logs "$(kubectl get pods -l job-name=k5 -o jsonpath='{.items[0].metadata.name}')" | cut -c1-200
+kubectl logs "$(kubectl get pods -l job-name=k5 -o jsonpath='{.items[0].metadata.name}')" | cut -c1-160
 [ "$(billed)" = "0|0|5" ] || fail "something was billed"
 
 echo; echo "All Kubernetes checks passed."

@@ -13,7 +13,8 @@ public sealed class NightlyRun(Options options)
         // connection and the runtime prints two lines of plain text into a log that is otherwise JSON.
         var settings = new NpgsqlConnectionStringBuilder(options.Database) { GssEncryptionMode = GssEncryptionMode.Disable };
         await using var connection = new NpgsqlConnection(settings.ConnectionString);
-        await connection.OpenAsync(stop);
+        try { await connection.OpenAsync(stop); }
+        catch (NpgsqlException error) { throw new InvalidOperationException($"Cannot connect to the database on host '{settings.Host}': {error.Message}", error); }
 
         // One run at a time. Task Scheduler never started a second copy; a managed scheduler promises "at least once".
         // The lock belongs to this session and is gone the moment the process is, however it ends.
