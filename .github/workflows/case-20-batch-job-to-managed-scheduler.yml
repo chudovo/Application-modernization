@@ -45,7 +45,6 @@ jobs:
           $env:BILLING_HOST = "exe:" + (Resolve-Path before/src/Billing.Nightly/bin/Release/net48/Billing.Nightly.exe).Path
           dotnet test tests/Billing.Tests --no-build --nologo --filter Kind=Platform --logger "console;verbosity=detailed" | Select-String -Pattern "^\s+(Passed|Failed) ", "RECORD", "Total tests", "Passed:", "Failed:"
           "PLATFORM RECORD exit code $LASTEXITCODE"
-          "nightly.log, last lines:"; Get-Content C:\Billing\logs\nightly.log -Tail 6 | ForEach-Object { $_.Substring(0, [Math]::Min(220, $_.Length)) }
           exit 0
       - name: Under Task Scheduler, started twice in a row
         run: |
@@ -144,7 +143,9 @@ jobs:
       - name: Platform and container tests, with TZ=Europe/Berlin
         run: |
           export BILLING_DATA=$RUNNER_TEMP/billing BILLING_EXTRA_ENV="TZ=Europe/Berlin"
-          ./expect-passed.sh Platform ""
+          # P1 depends on timing. When both copies pick the same invoice number in the same instant, one of them
+          # dies on the unique index before it has billed anything twice, and the test passes by accident.
+          ./expect-passed.sh Platform "" "P1"
           ./expect-passed.sh Container ""
       - name: TZ=Europe/Berlin on a base image without time zone data (for the record)
         run: |

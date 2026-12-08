@@ -18,12 +18,14 @@ public class PlatformTests : NightlyJobTests
         return Enumerable.Range(1, 20).ToArray();
     }
 
-    [Fact(DisplayName = "P1 Two runs started at the same moment bill every order once")]
+    [Fact(DisplayName = "P1 A second run started while the first is still going: every order is billed once")]
     public void Started_twice()
     {
         var orders = TwentyOrders();
 
+        // A retry, a manual start, or a scheduler that delivers "at least once".
         var first = JobRun.Start(Night, orderDelayMs: 100);
+        WaitFor.Invoices(3);
         var second = JobRun.Start(Night, orderDelayMs: 100);
         var results = new[] { first.Wait(), second.Wait() };
 
