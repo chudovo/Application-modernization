@@ -1,0 +1,69 @@
+name: case-21 Splitting a shared database
+
+on:
+  push:
+    paths: ["cases/21-splitting-a-shared-database/**", ".github/workflows/case-21-splitting-a-shared-database.yml"]
+  pull_request:
+    paths: ["cases/21-splitting-a-shared-database/**"]
+  workflow_dispatch:
+
+env:
+  # Throwaway servers that live for one job, not secrets.
+  SPLIT_PG_SHARED: Host=localhost;Port=54321;Username=postgres;Password=local_dev_only
+  SPLIT_PG_ORDERS: Host=localhost;Port=54322;Username=postgres;Password=local_dev_only
+  SPLIT_PG_SHARED_INTERNAL: host=pg-shared port=5432 user=postgres password=local_dev_only
+
+jobs:
+  tests:
+    name: Contract for one database and for two, the feed, the move under load
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/21-splitting-a-shared-database
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Two PostgreSQL 17 servers that can reach each other
+        run: |
+          docker network create split
+          docker run -d --name pg-shared --network split -e POSTGRES_PASSWORD=local_dev_only -p 54321:5432 postgres:17 -c wal_level=logical -c max_connections=300
+          docker run -d --name pg-orders --network split -e POSTGRES_PASSWORD=local_dev_only -p 54322:5432 postgres:17 -c wal_level=logical -c max_connections=300
+          for server in pg-shared pg-orders; do
+            timeout 60 bash -c "until docker exec $server psql -U postgres -c 'SELECT 1' > /dev/null 2>&1; do sleep 1; done"
+          done
+          docker exec pg-shared psql -U postgres -Atc "SELECT version()"
+      - run: dotnet build tests/Split.Tests --nologo -v q
+      - name: Contract against the two old applications on one database
+        run: dotnet test tests/Split.Tests --no-build --nologo --filter "FullyQualifiedName~Contract_SharedDatabase"
+      - name: Contract against the two services on two servers
+        run: dotnet test tests/Split.Tests --no-build --nologo --filter "FullyQualifiedName~Contract_TwoDatabases"
+      - name: The feed of customer changes
+        run: dotnet test tests/Split.Tests --no-build --nologo --filter "FullyQualifiedName~FeedTraps" --logger "console;verbosity=detailed" | grep -E "RESULT|Failed|Passed|Total tests|error" ; exit ${PIPESTATUS[0]}
+      - name: The move under load, and its traps
+        run: dotnet test tests/Split.Tests --no-build --nologo --filter "FullyQualifiedName~Move" --logger "console;verbosity=detailed" | grep -E "RESULT|Failed|Passed|Total tests|error" ; exit ${PIPESTATUS[0]}
+      - name: Measurements, and what the first split leaves behind
+        run: dotnet test tests/Split.Tests --no-build --nologo --filter "FullyQualifiedName~Measurements" --logger "console;verbosity=detailed" | grep -E "RESULT|Failed|Passed|Total tests|error" ; exit ${PIPESTATUS[0]}
+
+  first-split:
+    name: The same contract against the first split (expected to fail, for the record)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/21-splitting-a-shared-database
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Two PostgreSQL 17 servers
+        run: |
+          docker run -d --name pg-shared -e POSTGRES_PASSWORD=local_dev_only -p 54321:5432 postgres:17
+          docker run -d --name pg-orders -e POSTGRES_PASSWORD=local_dev_only -p 54322:5432 postgres:17
+          for server in pg-shared pg-orders; do
+            timeout 60 bash -c "until docker exec $server psql -U postgres -c 'SELECT 1' > /dev/null 2>&1; do sleep 1; done"
+          done
+      - name: Contract against the first split
+        # Turns red only if the first split stops failing the way the README says.
+        run: tests/expect-first-split.sh
