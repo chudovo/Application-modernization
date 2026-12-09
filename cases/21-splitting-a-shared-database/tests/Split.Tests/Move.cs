@@ -135,7 +135,7 @@ public sealed class Move(ITestOutputHelper output)
         output.WriteLine($"RESULT move under load: {load.Requests} requests in {load.Elapsed.TotalSeconds:F0} s; {load.Accepted.Count} orders accepted, {stored.Count} in the new database, 0 lost; " +
                          $"{customers} customers and {changes} changes in the feed, copy identical; {load.Refused} requests refused by a rule; " +
                          $"{load.Failed} requests failed while a service was being replaced ({load.OrdersWithoutAnswer} of them orders)");
-        output.WriteLine($"RESULT move under load: from the seal to the order service answering on the new server {(back - seal).TotalMilliseconds:F0} ms; " +
+        output.WriteLine($"RESULT move under load: from the seal until the order service runs on the new server {(back - seal).TotalMilliseconds:F0} ms; " +
                          $"longest time without an accepted order around the switch {load.LongestGapAround(seal, back).TotalMilliseconds:F0} ms");
         foreach (var line in load.PhaseLines) output.WriteLine("RESULT   " + line);
     }

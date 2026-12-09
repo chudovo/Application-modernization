@@ -174,8 +174,8 @@ The move under load: six clients sent 12,363 requests in 17 s while the seven sc
 applied. 5,320 orders were accepted and 5,320 are in the new database. The copy of 966 customers is identical to
 the customers table after 2,594 changes in the feed. No blocked customer has an open order, no customer is over
 the credit limit, and both databases have exactly the schema a fresh installation would have. 55 requests failed
-while a service was being replaced, 46 of them at the switch to the new server. From the seal to the order
-service answering on the new server took 106 ms, and the longest time without an accepted order around the
+while a service was being replaced, 46 of them at the switch to the new server. From the seal until the order
+service was running on the new server took 106 ms, and the longest time without an accepted order around the
 switch was 191 ms.
 
 | SQL commands / calls to the other service | Shared database | First split | Two databases |
