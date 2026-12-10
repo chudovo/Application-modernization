@@ -1,0 +1,68 @@
+name: case-22 Stored procedures to application code
+
+on:
+  push:
+    paths: ["cases/22-stored-procedures-to-application-code/**", ".github/workflows/case-22-stored-procedures-to-application-code.yml"]
+  pull_request:
+    paths: ["cases/22-stored-procedures-to-application-code/**"]
+  workflow_dispatch:
+
+env:
+  # A throwaway server that lives for one job, not a secret.
+  SHOP_SQLSERVER: Server=localhost,1433;User Id=sa;Password=Ci_only_Passw0rd;TrustServerCertificate=True
+
+jobs:
+  tests:
+    name: Contract for the procedures and for the code, rules without a database, the transition, measurements
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        # The server runs on local time, as the server of the shop always did. Scenario 15 depends on it.
+        env: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: Ci_only_Passw0rd, TZ: Europe/Berlin }
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci_only_Passw0rd -Q 'SELECT 1'"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: cases/22-stored-procedures-to-application-code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/Shop.Tests --nologo -v q
+      - name: The rules, without a database
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~PricingTests"
+      - name: Contract against the stored procedures
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~Contract_Procedures"
+      - name: Contract against the code, on a database without procedures
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~Contract_Code"
+      - name: The transition, rights, callers, dropping the procedures
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~Transition" --logger "console;verbosity=detailed" | grep -E "RESULT|Failed|Passed|Total tests|error" ; exit ${PIPESTATUS[0]}
+      - name: Measurements
+        run: dotnet test tests/Shop.Tests --no-build --nologo --filter "FullyQualifiedName~Measurements" --logger "console;verbosity=detailed" | grep -E "RESULT|Failed|Passed|Total tests|error" ; exit ${PIPESTATUS[0]}
+
+  first-port:
+    name: The same contract against the first port (expected to fail, for the record)
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: Ci_only_Passw0rd, TZ: Europe/Berlin }
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci_only_Passw0rd -Q 'SELECT 1'"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    defaults:
+      run:
+        working-directory: cases/22-stored-procedures-to-application-code
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Contract against the first port
+        # Turns red only if the first port stops failing the way the README says.
+        run: tests/expect-first-port.sh
