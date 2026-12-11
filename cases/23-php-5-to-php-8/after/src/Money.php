@@ -50,11 +50,12 @@ final class Money
 
     /**
      * The number as the accounting import has always received it: 249, 4.9, 3.93.
-     * json_encode() of PHP 5.6 printed 14 significant digits; from PHP 7.1 it prints all 17 when needed
-     * (3.3000000000000003) and a float without a fraction as 249.0.
+     * json_encode() of PHP 5.6 printed 14 significant digits. From PHP 7.1 it prints as many as it takes to
+     * read the same float back, so the result of 3 * 1.10 comes out as 3.3000000000000003.
+     * Cents divided by 100 are the float nearest to the amount, and that one is printed as 3.3.
      */
     public static function forJson(int $cents): int|float
     {
-        return $cents % 100 === 0 ? intdiv($cents, 100) : $cents / 100;
+        return $cents / 100;
     }
 }

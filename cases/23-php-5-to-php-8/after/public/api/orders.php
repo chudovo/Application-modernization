@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 // Read every night by the accounting import. Its parser was written against the output of PHP 5:
-// numbers of the database as strings, amounts as 249, 4.9 and 3.93. The test compares byte for byte.
+// numbers of the database as strings, amounts as 249, 4.9 and 3.93. The scenario compares byte for byte.
 require __DIR__ . '/../../src/bootstrap.php';
 
 use Shop\Database;
