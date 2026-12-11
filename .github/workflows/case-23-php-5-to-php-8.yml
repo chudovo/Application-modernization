@@ -1,0 +1,83 @@
+name: case-23 PHP 5 to PHP 8
+
+on:
+  push:
+    paths: ["cases/23-php-5-to-php-8/**", ".github/workflows/case-23-php-5-to-php-8.yml"]
+  pull_request:
+    paths: ["cases/23-php-5-to-php-8/**"]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: One contract against PHP 5.6, the first port and the finished version on PHP 8.5
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/23-php-5-to-php-8/tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: curl, dom, pdo_mysql
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - name: Start the database and every version of the application
+        run: docker compose up -d --build --wait && docker compose ps && php bin/prepare.php
+        working-directory: cases/23-php-5-to-php-8
+        env: { COMPOSE_PROGRESS: plain }
+      - name: Versions
+        working-directory: cases/23-php-5-to-php-8
+        run: |
+          docker compose exec -T before php -r 'echo "before: PHP ", PHP_VERSION, "\n";'
+          docker compose exec -T first-port php -r 'echo "first port: PHP ", PHP_VERSION, "\n";'
+          docker compose exec -T after php -r 'echo "after: PHP ", PHP_VERSION, "\n";'
+          docker compose exec -T db mariadb -uroot -proot -N -e "SELECT CONCAT('database: ', VERSION(), ', server character set ', @@character_set_server)"
+
+      - name: The rules, without a web server and without a database
+        run: vendor/bin/phpunit --bootstrap bootstrap.php --testdox unit
+
+      - name: Contract against the old application on PHP 5.6
+        run: TARGET=before vendor/bin/phpunit --bootstrap bootstrap.php --testdox ContractTest.php
+
+      - name: The old files on PHP 8.5 without a change (expected to fail, for the record)
+        run: TARGET=unchanged php bin/expect.php ContractTest.php all
+
+      - name: Contract against the first port (expected to fail, for the record)
+        # Turns red only if the first port stops failing the way the README says.
+        run: TARGET=first-port php bin/expect.php ContractTest.php 05 06 09 12 13 15 17 18 22 24
+
+      - name: "Step 1: contract against the finished version on the database as it is"
+        run: TARGET=after-step1 vendor/bin/phpunit --bootstrap bootstrap.php --testdox ContractTest.php
+
+      - name: "Step 1: the old application and the finished version on one database"
+        run: vendor/bin/phpunit --bootstrap bootstrap.php --testdox SideBySideTest.php
+
+      - name: "Step 2: the conversion of the text columns and its two checks"
+        run: vendor/bin/phpunit --bootstrap bootstrap.php --testdox MigrationTest.php
+
+      - name: "Step 2: contract against the finished version on the converted database"
+        run: TARGET=after vendor/bin/phpunit --bootstrap bootstrap.php --testdox ContractTest.php
+
+      - name: What the finished version adds
+        run: TARGET=after vendor/bin/phpunit --bootstrap bootstrap.php --testdox HardeningTest.php
+
+      - name: The same three checks against the old application (expected to fail, for the record)
+        run: TARGET=before php bin/expect.php HardeningTest.php all
+
+      - name: Rounding, every amount up to 300.00 against a table printed by PHP 5.6
+        run: |
+          docker compose exec -T before php < ../before/tools/rounding-table.php > rounding-php56.txt
+          docker compose exec -T first-port php < ../before/tools/rounding-table.php > rounding-php85.txt
+          vendor/bin/phpunit --bootstrap bootstrap.php --testdox RoundingTest.php
+
+      - name: The PHP error log of the finished version is empty after all of this
+        run: bin/php-log.sh --none after after-step1
+
+      - name: The PHP error log of the other versions
+        run: bin/php-log.sh before first-port
+
+      - name: Logs of the containers, if something went wrong
+        if: failure()
+        working-directory: cases/23-php-5-to-php-8
+        run: docker compose logs --no-color | tail -200

@@ -1,0 +1,63 @@
+# One database server and every version of the application, each on its own port and its own database.
+#   8081  before          PHP 5.6, the old application
+#   8082  unchanged       the old files on PHP 8.5, nothing changed
+#   8083  first-port      the first port to PHP 8.5
+#   8084  after-step1     the finished version on the database as it is (latin1 connection, md5 kept)
+#   8085  after           the finished version on the converted database
+#   8086  before-beside   the old application on the database of after-step1: both versions on one database
+x-db-env: &db-env
+  DB_HOST: db
+  DB_USER: shop
+  DB_PASSWORD: shop
+  API_KEY: accounting-import
+
+services:
+  db:
+    image: mariadb:10.11
+    # The old server ran with the defaults of its time: latin1.
+    command: ["--character-set-server=latin1", "--collation-server=latin1_swedish_ci"]
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+    volumes:
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports: ["33061:3306"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 40
+
+  before:
+    build: before
+    environment: { <<: *db-env, DB_NAME: shop_before }
+    ports: ["8081:80"]
+    depends_on: { db: { condition: service_healthy } }
+
+  unchanged:
+    build: { context: ., dockerfile: docker/unchanged.Dockerfile }
+    environment: { <<: *db-env, DB_NAME: shop_unchanged }
+    ports: ["8082:80"]
+    depends_on: { db: { condition: service_healthy } }
+
+  first-port:
+    build: first-port
+    environment: { <<: *db-env, DB_NAME: shop_first_port }
+    ports: ["8083:80"]
+    depends_on: { db: { condition: service_healthy } }
+
+  after-step1:
+    build: after
+    environment: { <<: *db-env, DB_NAME: shop_after_step1, DB_CHARSET: latin1, UPGRADE_PASSWORDS: "0" }
+    ports: ["8084:80"]
+    depends_on: { db: { condition: service_healthy } }
+
+  after:
+    build: after
+    environment: { <<: *db-env, DB_NAME: shop_after, DB_CHARSET: utf8mb4, UPGRADE_PASSWORDS: "1" }
+    ports: ["8085:80"]
+    depends_on: { db: { condition: service_healthy } }
+
+  before-beside:
+    build: before
+    environment: { <<: *db-env, DB_NAME: shop_after_step1 }
+    ports: ["8086:80"]
+    depends_on: { db: { condition: service_healthy } }

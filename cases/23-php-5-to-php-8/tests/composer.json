@@ -1,0 +1,10 @@
+{
+    "name": "chudovo/case-23-tests",
+    "description": "Scenarios that every version of the shop back office has to pass",
+    "require-dev": {
+        "phpunit/phpunit": "^11.5",
+        "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-pdo_mysql": "*"
+    }
+}

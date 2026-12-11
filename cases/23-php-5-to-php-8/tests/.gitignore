@@ -1,0 +1,5 @@
+rounding-php*.txt
+vendor/
+composer.lock
+.phpunit.result.cache
+.phpunit.cache/
