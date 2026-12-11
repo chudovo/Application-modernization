@@ -23,7 +23,7 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --no-progress
       - name: Start the database and every version of the application
-        run: docker compose up -d --build --wait && docker compose ps && php bin/prepare.php
+        run: docker compose up -d --build --wait && docker compose ps && php scripts/prepare.php
         working-directory: cases/23-php-5-to-php-8
         env: { COMPOSE_PROGRESS: plain }
       - name: Versions
@@ -41,11 +41,11 @@ jobs:
         run: TARGET=before vendor/bin/phpunit --bootstrap bootstrap.php --testdox ContractTest.php
 
       - name: The old files on PHP 8.5 without a change (expected to fail, for the record)
-        run: TARGET=unchanged php bin/expect.php ContractTest.php all
+        run: TARGET=unchanged php scripts/expect.php ContractTest.php all
 
       - name: Contract against the first port (expected to fail, for the record)
         # Turns red only if the first port stops failing the way the README says.
-        run: TARGET=first-port php bin/expect.php ContractTest.php 05 06 09 12 13 15 17 18 22 24
+        run: TARGET=first-port php scripts/expect.php ContractTest.php 05 06 09 12 13 15 17 18 22 24
 
       - name: "Step 1: contract against the finished version on the database as it is"
         run: TARGET=after-step1 vendor/bin/phpunit --bootstrap bootstrap.php --testdox ContractTest.php
@@ -63,7 +63,7 @@ jobs:
         run: TARGET=after vendor/bin/phpunit --bootstrap bootstrap.php --testdox HardeningTest.php
 
       - name: The same three checks against the old application (expected to fail, for the record)
-        run: TARGET=before php bin/expect.php HardeningTest.php all
+        run: TARGET=before php scripts/expect.php HardeningTest.php all
 
       - name: Rounding, every amount up to 300.00 against a table printed by PHP 5.6
         run: |
@@ -72,10 +72,10 @@ jobs:
           vendor/bin/phpunit --bootstrap bootstrap.php --testdox RoundingTest.php
 
       - name: The PHP error log of the finished version is empty after all of this
-        run: bin/php-log.sh --none after after-step1
+        run: scripts/php-log.sh --none after after-step1
 
       - name: The PHP error log of the other versions
-        run: bin/php-log.sh before first-port
+        run: scripts/php-log.sh before first-port
 
       - name: Logs of the containers, if something went wrong
         if: failure()
