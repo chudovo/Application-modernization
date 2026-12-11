@@ -23,7 +23,7 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --no-progress
       - name: Start the database and every version of the application
-        run: docker compose up -d --build --wait && docker compose ps && php scripts/prepare.php
+        run: docker compose up -d --build --wait && docker compose ps && php tests/scripts/prepare.php
         working-directory: cases/23-php-5-to-php-8
         env: { COMPOSE_PROGRESS: plain }
       - name: Versions
