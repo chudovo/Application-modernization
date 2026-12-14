@@ -1,0 +1,121 @@
+name: case-24 Local disk to object storage
+
+on:
+  push:
+    paths: ["cases/24-local-disk-to-object-storage/**", ".github/workflows/case-24-local-disk-to-object-storage.yml"]
+  pull_request:
+    paths: ["cases/24-local-disk-to-object-storage/**"]
+  workflow_dispatch:
+
+jobs:
+  windows-server:
+    name: The old application on a Windows server, files on its disk
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: cases/24-local-disk-to-object-storage
+    env:
+      ATTACHMENTS_APP: before
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build before/src/Attachments.Api -c Release --nologo
+      - run: dotnet build tests/Attachments.Tests --nologo
+      - name: Scenarios
+        run: |
+          dotnet test tests/Attachments.Tests --no-build --nologo --filter Kind=Scenario --logger "console;verbosity=detailed" | Select-String -Pattern "^\s+(Passed|Failed) ", "RECORD", "Total tests", "Passed:", "Failed:", "Assert", "Expected", "Actual", "Error Message"
+          exit $LASTEXITCODE
+
+  linux-disk:
+    name: The old application unchanged on Linux, one and two instances (must fail exactly as the README says)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/24-local-disk-to-object-storage
+    env:
+      ATTACHMENTS_APP: before
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build before/src/Attachments.Api -c Release --nologo
+      - run: dotnet build tests/Attachments.Tests --nologo
+      - name: One instance, files on the disk of the container
+        run: scripts/expect-passed.sh Scenario "01 02 03 04 05 06 07 10 11 12 13"
+      - name: Two instances behind a load balancer, each with its own disk
+        run: ATTACHMENTS_INSTANCES=2 scripts/expect-passed.sh Scenario "02"
+
+  first-port:
+    name: The first port to object storage (must fail exactly as the README says)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/24-local-disk-to-object-storage
+    env:
+      ATTACHMENTS_APP: first-port
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: scripts/seaweedfs.sh
+      - run: dotnet build first-port/src/Attachments.Api -c Release --nologo
+      - run: dotnet build tests/Attachments.Tests --nologo
+      - name: Scenarios
+        run: scripts/expect-passed.sh Scenario "01 02 04 05 13"
+      - name: Old files copied with aws s3 sync
+        run: aws --version; scripts/expect-passed.sh Copy "C2"
+
+  object-storage:
+    name: All tests against the finished version
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/24-local-disk-to-object-storage
+    env:
+      ATTACHMENTS_APP: after
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: scripts/seaweedfs.sh
+      - run: dotnet build after/src/Attachments.Api -c Release --nologo
+      - run: dotnet build tests/Attachments.Tests --nologo
+      - name: Scenarios and copy tests, one instance
+        run: scripts/expect-passed.sh "Scenario|Kind=Copy" "01 02 03 04 05 06 07 08 09 10 11 12 13 C1 C2 C3"
+      - name: Scenarios, two instances behind a load balancer
+        run: ATTACHMENTS_INSTANCES=2 scripts/expect-passed.sh Scenario "01 02 03 04 05 06 07 08 09 10 11 12 13"
+
+  second-store:
+    name: The same code on a store without conditional writes (for the record)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/24-local-disk-to-object-storage
+    env:
+      ATTACHMENTS_S3_URL: http://localhost:3900
+      ATTACHMENTS_S3_REGION: garage
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Garage 2.1.0
+        run: scripts/garage.sh >> "$GITHUB_ENV"
+      - run: dotnet build first-port/src/Attachments.Api -c Release --nologo
+      - run: dotnet build after/src/Attachments.Api -c Release --nologo
+      - run: dotnet build tests/Attachments.Tests --nologo
+      - name: The finished version does not start on it
+        run: |
+          ASPNETCORE_URLS=http://127.0.0.1:5999 timeout 60 dotnet after/src/Attachments.Api/bin/Release/net10.0/Attachments.Api.dll 2> start.log; code=$?
+          cat start.log; echo "STORE CHECK RECORD exit code $code"
+          [ "$code" = "1" ] && grep -q "If-None-Match" start.log
+      - name: The finished version with the check switched off
+        run: ATTACHMENTS_APP=after ATTACHMENTS_SKIP_STORE_CHECK=1 scripts/expect-passed.sh Scenario "01 02 03 04 07 09 10 11 12"
+      - name: The first port on this store fails a different set
+        run: ATTACHMENTS_APP=first-port scripts/expect-passed.sh Scenario "01 03 04 05 13"
