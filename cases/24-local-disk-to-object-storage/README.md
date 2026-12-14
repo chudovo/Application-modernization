@@ -127,7 +127,7 @@ hand can be downloaded again. It passes 5 of 13.
 | Scenario | First port on SeaweedFS |
 |---|---|
 | 03 The list is newest first | the listing has the time to the second; three uploads within a second come back in key order |
-| 06 Ten uploads of the same name at once | ten answers `201 Created`, two files in the list (one in a local run) |
+| 06 Ten uploads of the same name at once | ten answers `201 Created`, one or two files in the list, depending on the run |
 | 07 Range request | `200` with the whole file; the response stream of the store cannot seek |
 | 08 Upper and lower case | `404`; keys are compared byte by byte |
 | 09 Windows path in the name | stored under the whole string |
@@ -237,6 +237,9 @@ Write down first what the folder did: which names are the same name, what happen
 list is sorted by, what a browser may ask for. Run that against the old application on its own operating system,
 not on a developer's machine. Then test against the store that will be used, because the stores differ exactly
 where the old file system gave its guarantees.
+
+Results: GitHub Actions run [49256687945](https://github.com/chudovo/application-modernization/actions/runs/49256687945)
+of 14 December 2026 (Windows Server 2025, Ubuntu 26.04, .NET 10, AWS SDK for .NET 4.1.4.3).
 
 Write-up: [EN](https://legacymodernizationhub.com/cases/local-disk-to-object-storage/),
 [DE](https://legacy-modernisierung.de/fallbeispiele/lokale-festplatte-zu-object-storage/)
