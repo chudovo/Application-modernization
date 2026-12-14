@@ -112,7 +112,7 @@ jobs:
       - run: dotnet build tests/Attachments.Tests --nologo
       - name: The finished version does not start on it
         run: |
-          ASPNETCORE_URLS=http://127.0.0.1:5999 timeout 60 dotnet after/src/Attachments.Api/bin/Release/net10.0/Attachments.Api.dll 2> start.log; code=$?
+          ASPNETCORE_URLS=http://127.0.0.1:5999 timeout 60 dotnet after/src/Attachments.Api/bin/Release/net10.0/Attachments.Api.dll 2> start.log && code=0 || code=$?
           cat start.log; echo "STORE CHECK RECORD exit code $code"
           [ "$code" = "1" ] && grep -q "If-None-Match" start.log
       - name: The finished version with the check switched off
