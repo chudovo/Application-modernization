@@ -1,0 +1,34 @@
+name: case-25 Oracle to PostgreSQL
+
+on:
+  push:
+    paths: ["cases/25-oracle-to-postgresql/**", ".github/workflows/case-25-oracle-to-postgresql.yml"]
+  pull_request:
+    paths: ["cases/25-oracle-to-postgresql/**"]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Behaviour checks on Oracle 23 Free and PostgreSQL 17, data copy
+    runs-on: ubuntu-latest
+    services:
+      oracle:
+        image: gvenzl/oracle-free:23-slim-faststart
+        env: { ORACLE_PASSWORD: Ci_only_Passw0rd }   # throwaway servers that live for one job, not secrets
+        ports: ["1521:1521"]
+        options: --health-cmd healthcheck.sh --health-interval 10s --health-timeout 5s --health-retries 30
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: ci_only }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      WHOLESALE_ORACLE: User Id=system;Password=Ci_only_Passw0rd;Data Source=localhost:1521/FREEPDB1
+      WHOLESALE_PG: Host=localhost;Port=5432;Username=postgres;Password=ci_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/Wholesale.Tests --nologo --logger "console;verbosity=detailed" | grep -E "ENGINE|COPY|SEQUENCE|ADD_MONTHS|NLS_SORT|Failed|Passed|Total tests|error" ; exit ${PIPESTATUS[0]}
+        working-directory: cases/25-oracle-to-postgresql
