@@ -4,5 +4,5 @@
 set -e
 cd "$(dirname "$0")/.."
 tools/2to3.sh first-port
-patch -s -p1 -d first-port < first-port.patch
+patch -s -p1 --no-backup-if-mismatch -d first-port < first-port.patch
 grep -c '^+[^+]' first-port.patch | sed 's/^/lines changed by hand after 2to3: /'

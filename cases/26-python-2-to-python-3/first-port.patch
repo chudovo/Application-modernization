@@ -1,6 +1,6 @@
 diff -ru a/stockroom/app.py b/stockroom/app.py
---- a/stockroom/app.py	
-+++ b/stockroom/app.py	
+--- a/stockroom/app.py
++++ b/stockroom/app.py
 @@ -40,13 +40,13 @@
  
      if parts == ['customers']:
@@ -33,8 +33,8 @@ diff -ru a/stockroom/app.py b/stockroom/app.py
 -    return [out]
 +    return [out.encode("utf-8")]
 diff -ru a/stockroom/customers.py b/stockroom/customers.py
---- a/stockroom/customers.py	
-+++ b/stockroom/customers.py	
+--- a/stockroom/customers.py
++++ b/stockroom/customers.py
 @@ -54,5 +54,5 @@
          # customers who never ordered come first: the sales office calls them from the top
          found.sort(key=lambda c: c['last_order'])
@@ -43,9 +43,9 @@ diff -ru a/stockroom/customers.py b/stockroom/customers.py
 +        found.sort(key=lambda c: c['name'].lower())
      return found
 diff -ru a/stockroom/exports.py b/stockroom/exports.py
---- a/stockroom/exports.py	
-+++ b/stockroom/exports.py	
-@@ -49,7 +49,7 @@
+--- a/stockroom/exports.py
++++ b/stockroom/exports.py
+@@ -50,7 +50,7 @@
      """The supplier's system posts JSON; every line goes to stock and to the goods received file."""
      conn = db.connect()
      received = 0
@@ -54,15 +54,15 @@ diff -ru a/stockroom/exports.py b/stockroom/exports.py
      writer = csv.writer(log, lineterminator='\n')
      for line in delivery['lines']:
          conn.execute('UPDATE items SET stock = stock + ? WHERE sku = ?', (line['qty'], line['sku']))
-@@ -64,4 +64,4 @@
+@@ -65,4 +65,4 @@
  def deliveries_csv():
      if not os.path.exists(db.path('deliveries.csv')):
          return ''
 -    return open(db.path('deliveries.csv'), 'rb').read()
 +    return open(db.path('deliveries.csv')).read()
 diff -ru a/stockroom/holds.py b/stockroom/holds.py
---- a/stockroom/holds.py	
-+++ b/stockroom/holds.py	
+--- a/stockroom/holds.py
++++ b/stockroom/holds.py
 @@ -30,7 +30,7 @@
      path = db.path(os.path.join('holds', '%d.pickle' % int(number)))
      if not os.path.exists(path):
