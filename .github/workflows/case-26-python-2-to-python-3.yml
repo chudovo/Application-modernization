@@ -41,7 +41,7 @@ jobs:
 
       - name: first-port/ is the output of 2to3 plus first-port.patch, nothing else
         working-directory: cases/26-python-2-to-python-3
-        run: tools/first-port.sh && git status --short . && git diff --exit-code -- first-port
+        run: tools/first-port.sh .rebuilt && diff -r .rebuilt first-port && echo "RESULT first-port/ is identical to 2to3 plus the patch" && rm -rf .rebuilt
 
       - name: The old files on Python 3, and the output of 2to3 alone (for the record)
         working-directory: cases/26-python-2-to-python-3
