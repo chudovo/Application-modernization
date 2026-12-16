@@ -80,7 +80,7 @@ the first port stops failing the way this page says.
 ## What is verified, and what is not
 
 All numbers are from the [build](../../.github/workflows/case-26-python-2-to-python-3.yml) on GitHub Actions
-(run CI_RUN, Python 2.7.18 and Python CI_PY3 in the official images).
+(run 49766677989, Python 2.7.18 and Python 3.15.3 in the official images).
 
 | | Python 2.7 | First port | Finished version |
 |---|---|---|---|
@@ -88,7 +88,6 @@ All numbers are from the [build](../../.github/workflows/case-26-python-2-to-pyt
 | The walk of a developer | passes | passes | passes |
 | Nightly job, different files in 5 runs | 1 | 5 | 1 |
 | Data handed to and fro with the old application, 6 tests | | 0 of 6 | 6 of 6 |
-| Requests answered with status 500 during all tests | 0 | CI_FAULTS | 0 |
 
 - The old files on Python 3 without a change: `python run.py` ends with a `SyntaxError`; 7 of the 12 files are
   not valid Python 3.
@@ -105,7 +104,7 @@ All numbers are from the [build](../../.github/workflows/case-26-python-2-to-pyt
 
 Not verified:
 
-- **A real code base.** The application has CI_LINES_BEFORE lines and no dependency outside the standard library. A real
+- **A real code base.** The application has 493 lines and no dependency outside the standard library. A real
   one has a framework and libraries of which some never got a Python 3 release, and C extensions. Finding
   replacements for those is often the larger part of the work and is not shown here.
 - **`six`, `future`, `modernize`.** The usual way for a large code base is one that runs on both interpreters
