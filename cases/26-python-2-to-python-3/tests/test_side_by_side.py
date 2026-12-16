@@ -54,6 +54,8 @@ class SideBySide(unittest.TestCase):
             self.assertEqual(self.old.get('/export/' + name).body, self.new.get('/export/' + name).body, name)
 
     def test_6_the_database_file_of_the_new_version_is_served_by_the_old_application(self):
+        for name in ('äpfel & mehr', 'Zeller', 'Ärztehaus Nord', 'meyer & sohn'):
+            self.new.post('/customers', name=name, city='Ulm')
         self.new.post('/orders', customer=3, sku='A-100', qty='6', discount='5')
         expected = [self.new.get(path).json for path in ('/items', '/customers', '/customers?sort=last_order')]
         self.hand_over(self.new, self.old)

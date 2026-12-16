@@ -11,18 +11,26 @@ import sys
 import unittest
 
 module, expected = sys.argv[1], sys.argv[2:]
-suite = unittest.defaultTestLoader.loadTestsFromName(module)
-total = suite.countTestCases()
-result = unittest.TextTestRunner(verbosity=2).run(suite)
 
 
 def number(test):
     return re.match(r'test_(\d+)', test.id().split('.')[-1]).group(1)
 
 
-failed = sorted(number(test) for test, _ in result.failures + result.errors)
+def tests_of(suite):
+    for entry in suite:
+        if isinstance(entry, unittest.TestSuite):
+            yield from tests_of(entry)
+        else:
+            yield entry
+
+
+suite = unittest.defaultTestLoader.loadTestsFromName(module)
+total = suite.countTestCases()
 if expected == ['all']:
-    expected = sorted(number(test) for group in suite for test in group)
+    expected = [number(test) for test in tests_of(suite)]
+result = unittest.TextTestRunner(verbosity=2).run(suite)
+failed = sorted(number(test) for test, _ in result.failures + result.errors)
 print('RESULT %s: %d of %d passed; failed: %s' % (module, total - len(failed), total, ' '.join(failed) or 'none'))
 if failed != sorted(expected):
     print('EXPECTED to fail: %s' % ' '.join(sorted(expected)))
