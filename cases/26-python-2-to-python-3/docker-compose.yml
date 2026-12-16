@@ -1,0 +1,50 @@
+# Three versions of one application, each with a data directory of its own.
+# The tests copy the seed (written by the old application on Python 2.7) into it before every scenario.
+x-common: &common
+  user: "${RUN_AS:-0:0}"
+  working_dir: /app
+  command: python run.py
+  environment: &env
+    STOCKROOM_DATA: /data
+    PYTHONDONTWRITEBYTECODE: "1"
+    PYTHONUNBUFFERED: "1"
+
+x-check3: &check3
+  test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+  interval: 2s
+  timeout: 5s
+  retries: 15
+
+services:
+  before:
+    <<: *common
+    image: python:2.7-slim
+    volumes: ["./before:/app:ro", "./.data/before:/data"]
+    ports: ["8101:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib2; urllib2.urlopen('http://localhost:8000/health')"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  first-port:
+    <<: *common
+    image: python:3.15-slim
+    volumes: ["./first-port:/app:ro", "./.data/first-port:/data"]
+    ports: ["8102:8000"]
+    healthcheck: *check3
+
+  after:
+    <<: *common
+    image: python:3.15-slim
+    volumes: ["./after:/app:ro", "./.data/after:/data"]
+    ports: ["8103:8000"]
+    healthcheck: *check3
+
+  # Not a server: writes ./.data/seed with the old application and exits.
+  seed:
+    <<: *common
+    image: python:2.7-slim
+    profiles: ["tools"]
+    volumes: ["./before:/app:ro", "./.data/seed:/data"]
+    command: python tools/seed.py

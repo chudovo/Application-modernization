@@ -1,0 +1,74 @@
+diff -ru a/stockroom/app.py b/stockroom/app.py
+--- a/stockroom/app.py	
++++ b/stockroom/app.py	
+@@ -40,13 +40,13 @@
+ 
+     if parts == ['customers']:
+         if method == 'POST':
+-            form = urllib.parse.parse_qs(body)
++            form = urllib.parse.parse_qs(body.decode("utf-8"))
+             return as_json('201 Created', customers.create(
+                 first(form, 'name'), first(form, 'city'), first(form, 'credit_limit')))
+         return as_json('200 OK', customers.search(first(query, 'q'), first(query, 'sort', 'name')))
+ 
+     if parts == ['orders'] and method == 'POST':
+-        form = urllib.parse.parse_qs(body)
++        form = urllib.parse.parse_qs(body.decode("utf-8"))
+         return as_json('201 Created', orders.create(
+             first(form, 'customer'), first(form, 'sku'), first(form, 'qty'), first(form, 'discount', '0')))
+ 
+@@ -55,7 +55,7 @@
+ 
+     if parts[:1] == ['holds']:
+         if method == 'POST':
+-            form = urllib.parse.parse_qs(body)
++            form = urllib.parse.parse_qs(body.decode("utf-8"))
+             return as_json('201 Created', holds.create(
+                 first(form, 'customer'), first(form, 'sku'), first(form, 'qty')))
+         hold = holds.load(parts[1])
+@@ -93,4 +93,4 @@
+         traceback.print_exc()
+         status, content_type, out = '500 Internal Server Error', 'text/plain', ''
+     start_response(status, [('Content-Type', content_type), ('Content-Length', str(len(out)))])
+-    return [out]
++    return [out.encode("utf-8")]
+diff -ru a/stockroom/customers.py b/stockroom/customers.py
+--- a/stockroom/customers.py	
++++ b/stockroom/customers.py	
+@@ -54,5 +54,5 @@
+         # customers who never ordered come first: the sales office calls them from the top
+         found.sort(key=lambda c: c['last_order'])
+     else:
+-        found.sort(lambda a, b: cmp(a['name'].lower(), b['name'].lower()))
++        found.sort(key=lambda c: c['name'].lower())
+     return found
+diff -ru a/stockroom/exports.py b/stockroom/exports.py
+--- a/stockroom/exports.py	
++++ b/stockroom/exports.py	
+@@ -49,7 +49,7 @@
+     """The supplier's system posts JSON; every line goes to stock and to the goods received file."""
+     conn = db.connect()
+     received = 0
+-    log = open(db.path('deliveries.csv'), 'ab')
++    log = open(db.path('deliveries.csv'), 'a')
+     writer = csv.writer(log, lineterminator='\n')
+     for line in delivery['lines']:
+         conn.execute('UPDATE items SET stock = stock + ? WHERE sku = ?', (line['qty'], line['sku']))
+@@ -64,4 +64,4 @@
+ def deliveries_csv():
+     if not os.path.exists(db.path('deliveries.csv')):
+         return ''
+-    return open(db.path('deliveries.csv'), 'rb').read()
++    return open(db.path('deliveries.csv')).read()
+diff -ru a/stockroom/holds.py b/stockroom/holds.py
+--- a/stockroom/holds.py	
++++ b/stockroom/holds.py	
+@@ -30,7 +30,7 @@
+     path = db.path(os.path.join('holds', '%d.pickle' % int(number)))
+     if not os.path.exists(path):
+         return None
+-    hold = pickle.load(open(path, 'rb'))
++    hold = pickle.load(open(path, 'rb'), encoding='latin1')
+     return {
+         'id': int(number),
+         'customer': hold['customer'],

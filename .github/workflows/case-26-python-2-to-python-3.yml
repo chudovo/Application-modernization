@@ -1,0 +1,96 @@
+name: case-26 Python 2 to Python 3
+
+on:
+  push:
+    paths: ["cases/26-python-2-to-python-3/**", ".github/workflows/case-26-python-2-to-python-3.yml"]
+  pull_request:
+    paths: ["cases/26-python-2-to-python-3/**"]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: One contract against Python 2.7, the first port and the finished version on Python 3.15
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/26-python-2-to-python-3/tests
+    env:
+      COMPOSE_PROGRESS: plain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: The old application on Python 2.7 writes the data every version starts from
+        working-directory: cases/26-python-2-to-python-3
+        run: |
+          echo "RUN_AS=$(id -u):$(id -g)" >> "$GITHUB_ENV"
+          RUN_AS="$(id -u):$(id -g)" tests/prepare.sh
+
+      - name: Start the three versions
+        working-directory: cases/26-python-2-to-python-3
+        run: docker compose up -d --wait && docker compose ps
+
+      - name: Versions and sizes
+        working-directory: cases/26-python-2-to-python-3
+        run: |
+          docker compose logs --no-color | grep 'stockroom on Python'
+          python --version
+          for v in before first-port after; do echo "$v: $(find $v -name '*.py' | xargs cat | wc -l) lines of Python"; done
+
+      - name: first-port/ is the output of 2to3 plus first-port.patch, nothing else
+        working-directory: cases/26-python-2-to-python-3
+        run: tools/first-port.sh && git status --short . && git diff --exit-code -- first-port
+
+      - name: The old files on Python 3, and the output of 2to3 alone (for the record)
+        working-directory: cases/26-python-2-to-python-3
+        run: tools/unchanged.sh
+
+      - name: The rules, without a server and without a database
+        run: python -m unittest discover -v -s unit
+
+      - name: Contract against the old application on Python 2.7
+        run: TARGET=before python -m unittest -v test_contract
+
+      - name: The walk of a developer, against all three versions
+        run: for t in before first-port after; do TARGET=$t python -m unittest -v test_smoke || exit 1; done
+
+      - name: Contract against the first port (expected to fail, for the record)
+        # Turns red if the first port stops failing the way the README says.
+        run: TARGET=first-port python expect.py test_contract 02 04 05 07 09 12 14 15 17 19 20 21 23 24 26
+
+      - name: Contract against the finished version on Python 3.15
+        run: TARGET=after python -m unittest -v test_contract
+
+      - name: The nightly job, five runs each
+        run: |
+          TARGET=before python -m unittest -v test_nightly
+          TARGET=after python -m unittest -v test_nightly
+          TARGET=first-port python expect.py test_nightly 2
+
+      - name: "Step 1: the old application and the finished version hand the data to and fro"
+        run: python -m unittest -v test_side_by_side
+
+      - name: The same with the first port (expected to fail, for the record)
+        run: NEW=first-port python expect.py test_side_by_side all
+
+      - name: Rounding and float text, every combination against tables printed by Python 2.7 and Python 3.15
+        run: |
+          docker compose exec -T before python tools/rounding_table.py > rounding-py27.txt
+          docker compose exec -T first-port python tools/rounding_table.py > rounding-py3.txt
+          python -m unittest -v test_rounding
+
+      - name: Faults logged by each version during all of this
+        working-directory: cases/26-python-2-to-python-3
+        run: |
+          for v in before first-port after; do
+            echo "RESULT faults (status 500) logged by $v: $(docker compose logs --no-color $v | grep -c ' ERROR ')"
+          done
+          docker compose logs --no-color first-port | grep -E '\| [A-Za-z]+Error' | sed 's/.*| //' | sort | uniq -c
+          test "$(docker compose logs --no-color after | grep -c ' ERROR ')" = "0"
+
+      - name: Logs of the containers, if something went wrong
+        if: failure()
+        working-directory: cases/26-python-2-to-python-3
+        run: docker compose logs --no-color | tail -200
