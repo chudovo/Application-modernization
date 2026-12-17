@@ -21,7 +21,7 @@ jobs:
       - name: The wiki page and four years of fixes
         run: scripts/by-hand.sh
       - name: Contract (all 13 must pass)
-        run: python3 tests/expect.py contract
+        run: python3 expect.py contract
         working-directory: cases/27-infrastructure-as-code/tests
       - name: The wiki page alone (must fail exactly as the README says)
         run: |

@@ -64,6 +64,12 @@ def wait_until_up(seconds):
     return False
 
 
+def setUpModule():
+    # An environment that was started a second ago gets a minute to come up. If it does not,
+    # the checks run anyway and say what is missing.
+    wait_until_up(60)
+
+
 class Contract(unittest.TestCase):
 
     def test_01_the_list_of_orders_is_served_through_the_proxy(self):
