@@ -100,8 +100,9 @@ describes. Nine describe a fix that was made later.
 
 ## Results
 
-All numbers are from the build of this repository on GitHub Actions (`ubuntu-latest`, Docker 29.4.2,
-Terraform 1.17.3, PostgreSQL 17, nginx 1.29).
+All numbers are from one build of this repository on GitHub Actions, run 50024607300 (`ubuntu-latest`,
+Docker 29.4.2, Terraform 1.17.3, PostgreSQL 17, nginx 1.29). The pass and fail lists are enforced by every
+build; the seconds differ a little from run to run.
 
 | Environment | Contract | Fails |
 |---|---|---|
