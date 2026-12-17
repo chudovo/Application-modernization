@@ -1,0 +1,18 @@
+server {
+    listen 80;
+
+    # 2022-03: scanned delivery notes are larger than the default of 1 MB.
+    client_max_body_size 20m;
+
+    # 2023-01: after the application container was replaced, every page answered 502 until the proxy
+    # was restarted, because nginx looks a name up once, when it starts. With a variable in proxy_pass
+    # it asks the DNS server of Docker again, so a replaced container is found without a restart.
+    resolver 127.0.0.11 valid=5s;
+    set $upstream http://${upstream}:8080;
+
+    location / {
+        proxy_pass $upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+}

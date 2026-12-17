@@ -1,0 +1,14 @@
+node_modules/
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.auto.tfvars
+*.tfplan
+after/import.tf
+after/secrets/
+after/adopt.plan.txt
+after/outage.txt
+after/volume-before.txt
+__pycache__/
+.init.log

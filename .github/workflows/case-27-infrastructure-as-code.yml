@@ -1,0 +1,131 @@
+name: case-27 Infrastructure as code
+
+on:
+  push:
+    paths: ["cases/27-infrastructure-as-code/**", ".github/workflows/case-27-infrastructure-as-code.yml"]
+  pull_request:
+    paths: ["cases/27-infrastructure-as-code/**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cases/27-infrastructure-as-code
+
+jobs:
+  by-hand:
+    name: The server built by hand, and the wiki page followed to the letter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker version --format 'Docker {{.Server.Version}}'; scripts/build-app.sh
+      - name: The wiki page and four years of fixes
+        run: scripts/by-hand.sh
+      - name: Contract (all 13 must pass)
+        run: python3 tests/expect.py contract
+        working-directory: cases/27-infrastructure-as-code/tests
+      - name: The wiki page alone (must fail exactly as the README says)
+        run: |
+          scripts/clean.sh
+          scripts/by-hand.sh --runbook-only
+          cd tests && python3 expect.py contract 03 04 07 08 09 10 11 12 13
+
+  first-port:
+    name: The first port, the wiki page as Terraform (must fail exactly as the README says)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: scripts/build-app.sh
+      - name: Apply on an empty machine
+        run: |
+          scripts/tf.sh first-port apply -auto-approve -no-color | grep -E '^Apply|^Error'
+          terraform -chdir=first-port version
+      - name: Contract on an empty machine
+        run: python3 expect.py contract 03 04 06 08 09 10 11 12 13
+        working-directory: cases/27-infrastructure-as-code/tests
+      - name: Ownership
+        run: |
+          scripts/clean.sh
+          scripts/tf.sh first-port apply -auto-approve -no-color | grep -E '^Apply|^Error'
+          cd tests && TARGET=first-port python3 expect.py ownership 02 04 05 06 07
+      - name: The same files on the server that was built by hand
+        run: |
+          scripts/clean.sh
+          scripts/by-hand.sh
+          scripts/orders.sh
+          scripts/first-port-on-old-server.sh
+          scripts/tf.sh first-port state list
+          sleep 5
+          curl -sf http://127.0.0.1:8080/orders | grep -q 'Altbestand AG'
+          cd tests && python3 expect.py contract 04 09 10 11 12
+
+  finished:
+    name: The finished configuration on an empty machine, and a second environment from the same files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: scripts/build-app.sh
+      - name: Apply
+        run: |
+          scripts/secrets.sh
+          SECONDS=0
+          scripts/tf.sh after apply -auto-approve -no-color | grep -E '^Apply|^Error'
+          echo "RECORD apply on an empty machine: $SECONDS seconds"
+          terraform -chdir=after version
+      - name: Contract (all 13 must pass)
+        run: python3 expect.py contract
+        working-directory: cases/27-infrastructure-as-code/tests
+      - name: Ownership (all 8 must pass)
+        run: TARGET=after python3 expect.py ownership
+        working-directory: cases/27-infrastructure-as-code/tests
+      - name: Contract once more, after everything the ownership tests did to the environment
+        run: python3 expect.py contract
+        working-directory: cases/27-infrastructure-as-code/tests
+      - name: A second environment, staging
+        run: |
+          SECONDS=0
+          scripts/staging.sh apply -auto-approve -no-color | grep -E '^Apply|^Error'
+          echo "RECORD staging apply: $SECONDS seconds"
+          docker ps --format '{{.Names}}  {{.Ports}}' | sort
+          cd tests
+          SHOP_NAME=staging SHOP_PORT=8081 SHOP_DB_PORT=5433 python3 expect.py contract
+          python3 expect.py contract
+
+  adoption:
+    name: The server built by hand, taken over by the finished configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: scripts/build-app.sh
+      - name: The server as it is today, with three orders
+        run: |
+          scripts/by-hand.sh
+          scripts/orders.sh
+      - name: Import without preparation (must stop at the setting typed as '30s')
+        run: |
+          scripts/adopt.sh --as-is > as-is.txt 2>&1 && code=0 || code=$?
+          cat as-is.txt
+          test "$code" = 1
+          grep -q 'parsing "30s"' as-is.txt
+      - name: Take the server over
+        run: scripts/adopt.sh
+      - name: Adoption tests (all 5 must pass)
+        run: python3 expect.py adoption
+        working-directory: cases/27-infrastructure-as-code/tests
+      - name: Contract (all 13 must pass)
+        run: python3 expect.py contract
+        working-directory: cases/27-infrastructure-as-code/tests
+      - name: Ownership (all 8 must pass)
+        run: TARGET=after python3 expect.py ownership
+        working-directory: cases/27-infrastructure-as-code/tests

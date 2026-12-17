@@ -1,0 +1,10 @@
+{
+  "name": "shop-orders",
+  "version": "1.4.2",
+  "private": true,
+  "description": "The application of case 27. It is the same in every environment; the case is about what surrounds it.",
+  "main": "server.js",
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}
