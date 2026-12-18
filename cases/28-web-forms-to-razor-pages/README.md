@@ -239,12 +239,13 @@ public IActionResult OnPostCategory(int? id)
 | | Web Forms | Razor Pages |
 |---|---|---|
 | List page, ten of 37 suppliers | 12,523 bytes, of which 3,928 view state and 684 event validation | 11,169 bytes |
-| Click on page 2 | POST, 5,079 bytes sent | GET, nothing sent, the address shows the page |
+| Click on page 2 | POST, about 5,100 bytes sent | GET, nothing sent, the address shows the page |
 | Supplier form | 11,309 bytes, of which 812 view state and 664 event validation | 4,966 bytes |
-| Saving the form | 2,148 bytes sent | 476 bytes sent |
+| Saving the form | about 2,100 bytes sent | 476 bytes sent |
 
-This is a small grid with view state at its default. The numbers say how the two models differ, not how large a
-real page gets.
+The two Web Forms request sizes vary by a few bytes from run to run (5,079 and 5,101, 2,148 and 2,132 in two
+builds), because the encoded view state differs. This is a small grid with view state at its default. The numbers
+say how the two models differ, not how large a real page gets.
 
 ## Why Razor Pages
 
