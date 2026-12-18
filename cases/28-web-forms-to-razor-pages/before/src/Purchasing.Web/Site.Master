@@ -1,0 +1,22 @@
+<%@ Master Language="C#" AutoEventWireup="true" CodeBehind="Site.Master.cs" Inherits="Purchasing.Web.SiteMaster" %>
+<!DOCTYPE html>
+<html lang="de">
+<head runat="server">
+    <meta charset="utf-8" />
+    <title>Lieferantenverwaltung</title>
+    <link href="/Content/site.css" rel="stylesheet" />
+</head>
+<body>
+    <%-- One form around everything. Every button and every link that does something posts this form back. --%>
+    <form id="form1" runat="server">
+        <div class="header">
+            <span class="app">Lieferantenverwaltung</span>
+            <asp:HyperLink runat="server" NavigateUrl="~/Default.aspx" Text="Start" />
+            <asp:HyperLink runat="server" NavigateUrl="~/Suppliers.aspx" Text="Lieferanten" />
+        </div>
+        <div class="content">
+            <asp:ContentPlaceHolder ID="Main" runat="server" />
+        </div>
+    </form>
+</body>
+</html>

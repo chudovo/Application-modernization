@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <title>@ViewData["Title"]</title>
+    <link href="~/css/site.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="header">
+        <span class="app">Lieferantenverwaltung</span>
+        <a asp-page="/Index">Start</a>
+        <a asp-page="/Suppliers/Index">Lieferanten</a>
+    </div>
+    <div class="content">
+        @RenderBody()
+    </div>
+</body>
+</html>

@@ -1,0 +1,106 @@
+@page
+@model EditModel
+@{
+    ViewData["Title"] = "Lieferant";
+}
+<h1>@Model.Heading</h1>
+@* One form, as before. Every button names its handler. *@
+<form method="post">
+    @if (!Model.IsNew)
+    {
+        <div class="toolbar">
+            <button type="submit" asp-page-handler="Block">@(Model.Blocked ? "Entsperren" : "Sperren")</button>
+            <button type="submit" asp-page-handler="Delete" onclick="return confirm('Lieferant wirklich löschen?');">Löschen</button>
+        </div>
+    }
+    @if (TempData["Message"] is string message)
+    {
+        <span class="message">@message</span>
+    }
+    @if (Model.Error != null)
+    {
+        <span class="error">@Model.Error</span>
+    }
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="errors">
+            Bitte korrigieren Sie die Eingaben:
+            <div asp-validation-summary="All"></div>
+        </div>
+    }
+    @* Were ViewState["Id"] and ViewState["Version"]. *@
+    <input type="hidden" name="id" value="@Model.Id" />
+    <input type="hidden" asp-for="Input.Version" />
+    <div class="form">
+        <div class="row">
+            <label asp-for="Input.Number">Nummer</label>
+            <input asp-for="Input.Number" readonly />
+        </div>
+        <div class="row">
+            <label asp-for="Input.Name">Name</label>
+            <input asp-for="Input.Name" maxlength="80" />
+        </div>
+        <div class="row">
+            <label asp-for="Input.City">Ort</label>
+            <input asp-for="Input.City" maxlength="60" />
+        </div>
+        <div class="row">
+            <label asp-for="Input.Email">E-Mail</label>
+            <input asp-for="Input.Email" type="text" maxlength="120" />
+        </div>
+        <div class="row">
+            <label asp-for="Input.Phone">Telefon</label>
+            <input asp-for="Input.Phone" type="text" maxlength="40" />
+        </div>
+        <div class="row">
+            <label asp-for="Input.Category">Warengruppe</label>
+            @* Was AutoPostBack="true". *@
+            <select asp-for="Input.Category" onchange="document.getElementById('categoryChanged').click()">
+                @foreach (var category in Catalog.Categories)
+                {
+                    <option>@category</option>
+                }
+            </select>
+            <button type="submit" id="categoryChanged" asp-page-handler="Category" hidden>Untergruppen laden</button>
+        </div>
+        <div class="row">
+            <label asp-for="Input.Subcategory">Untergruppe</label>
+            <select asp-for="Input.Subcategory">
+                @foreach (var subcategory in Model.Subcategories)
+                {
+                    <option>@subcategory</option>
+                }
+            </select>
+        </div>
+        <div class="row">
+            <label asp-for="Input.PaymentTerms">Zahlungsziel</label>
+            <select asp-for="Input.PaymentTerms">
+                @foreach (var terms in Catalog.PaymentTerms)
+                {
+                    <option>@terms</option>
+                }
+            </select>
+        </div>
+        <div class="row">
+            <label asp-for="Input.Rating">Einstufung</label>
+            <select asp-for="Input.Rating">
+                @foreach (var rating in Model.Ratings)
+                {
+                    <option value="@rating">@Catalog.RatingText(rating)</option>
+                }
+            </select>
+        </div>
+        <div class="row">
+            <label asp-for="Input.CreditLimit">Bestelllimit</label>
+            <input asp-for="Input.CreditLimit" type="text" asp-format="{0:N2}" maxlength="12" disabled="@Model.Blocked" />
+        </div>
+        <div class="row">
+            <label asp-for="Input.Iban">IBAN</label>
+            <input asp-for="Input.Iban" maxlength="34" disabled="@Model.Blocked" />
+        </div>
+        <div class="row">
+            <button type="submit" asp-page-handler="Save">Speichern</button>
+            <a asp-page="Index">Abbrechen</a>
+        </div>
+    </div>
+</form>

@@ -1,0 +1,105 @@
+@page "{id:int?}"
+@model Purchasing.Web.Pages.Suppliers.EditModel
+@{
+    ViewData["Title"] = "Lieferant";
+}
+<h1>@Model.Heading</h1>
+@* Two forms. Web Forms had one form for the whole page and a DefaultButton to say what Enter does. In HTML, Enter
+   presses the first submit button of the form the cursor is in, so the buttons that are not "save" get their own. *@
+@if (!Model.IsNew)
+{
+    <form method="post" class="toolbar">
+        <button type="submit" asp-page-handler="Block">@(Model.Blocked ? "Entsperren" : "Sperren")</button>
+        <button type="submit" asp-page-handler="Delete" onclick="return confirm('Lieferant wirklich löschen?');">Löschen</button>
+    </form>
+}
+@if (TempData["Message"] is string message)
+{
+    <span class="message">@message</span>
+}
+@if (Model.Error != null)
+{
+    <span class="error">@Model.Error</span>
+}
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="errors">
+        Bitte korrigieren Sie die Eingaben:
+        <div asp-validation-summary="All"></div>
+    </div>
+}
+<form method="post" asp-page-handler="Save" class="form">
+    @* Was ViewState["Version"]. It is not a secret and not a permission: changing it only defeats one's own check. *@
+    <input type="hidden" asp-for="Input.Version" />
+    <div class="row">
+        @* Shown, never read back: the field has no name, so the browser does not send it. *@
+        <label for="Number">Nummer</label>
+        <input type="text" id="Number" value="@Model.Number" readonly />
+    </div>
+    <div class="row">
+        <label asp-for="Input.Name">Name</label>
+        <input asp-for="Input.Name" maxlength="80" />
+    </div>
+    <div class="row">
+        <label asp-for="Input.City">Ort</label>
+        <input asp-for="Input.City" maxlength="60" />
+    </div>
+    <div class="row">
+        <label asp-for="Input.Email">E-Mail</label>
+        <input asp-for="Input.Email" type="text" maxlength="120" />
+    </div>
+    <div class="row">
+        <label asp-for="Input.Phone">Telefon</label>
+        <input asp-for="Input.Phone" type="text" maxlength="40" />
+    </div>
+    <div class="row">
+        <label asp-for="Input.Category">Warengruppe</label>
+        @* Was AutoPostBack="true": the server fills the subgroups. The button it presses is the last one in the form. *@
+        <select asp-for="Input.Category" onchange="document.getElementById('categoryChanged').click()">
+            @foreach (var category in Catalog.Categories)
+            {
+                <option>@category</option>
+            }
+        </select>
+    </div>
+    <div class="row">
+        <label asp-for="Input.Subcategory">Untergruppe</label>
+        <select asp-for="Input.Subcategory">
+            @foreach (var subcategory in Model.Subcategories)
+            {
+                <option>@subcategory</option>
+            }
+        </select>
+    </div>
+    <div class="row">
+        <label asp-for="Input.PaymentTerms">Zahlungsziel</label>
+        <select asp-for="Input.PaymentTerms">
+            @foreach (var terms in Catalog.PaymentTerms)
+            {
+                <option>@terms</option>
+            }
+        </select>
+    </div>
+    <div class="row">
+        <label asp-for="Input.Rating">Einstufung</label>
+        <select asp-for="Input.Rating">
+            @foreach (var rating in Model.Ratings)
+            {
+                <option value="@rating">@Catalog.RatingText(rating)</option>
+            }
+        </select>
+    </div>
+    <div class="row">
+        <label asp-for="Input.CreditLimit">Bestelllimit</label>
+        <input asp-for="Input.CreditLimit" type="text" asp-format="{0:N2}" maxlength="12" disabled="@Model.Blocked" />
+    </div>
+    <div class="row">
+        <label asp-for="Input.Iban">IBAN</label>
+        <input asp-for="Input.Iban" maxlength="34" disabled="@Model.Blocked" />
+    </div>
+    <div class="row">
+        <button type="submit">Speichern</button>
+        <a asp-page="Index">Abbrechen</a>
+        <button type="submit" id="categoryChanged" asp-page-handler="Category" hidden>Untergruppen laden</button>
+    </div>
+</form>

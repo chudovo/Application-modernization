@@ -1,0 +1,86 @@
+@page
+@model Purchasing.Web.Pages.Suppliers.IndexModel
+@{
+    ViewData["Title"] = "Lieferanten";
+}
+<h1>Lieferanten</h1>
+<div class="toolbar">
+    <a asp-page="Edit">Neuer Lieferant</a>
+    <a asp-page-handler="Export" asp-route-search="@Model.Search" asp-route-category="@Model.Category"
+       asp-route-sort="@Model.Sort" asp-route-desc="@Model.Desc">CSV-Export</a>
+</div>
+@if (TempData["Message"] is string message)
+{
+    <span class="message">@message</span>
+}
+<form method="get" class="filter">
+    <label asp-for="Search">Suche</label>
+    <input asp-for="Search" />
+    <label asp-for="Category">Warengruppe</label>
+    <select asp-for="Category" onchange="this.form.submit()">
+        <option value="">(alle)</option>
+        @foreach (var category in Catalog.Categories)
+        {
+            <option>@category</option>
+        }
+    </select>
+    <button type="submit">Suchen</button>
+    <a asp-page="Index">Zurücksetzen</a>
+</form>
+<p>@Model.Total Lieferanten</p>
+@if (Model.Total == 0)
+{
+    <p>Keine Lieferanten gefunden.</p>
+}
+else
+{
+    <table class="grid">
+        <tr>
+            <th><a asp-page="Index" asp-all-route-data="@Model.SortRoute("Number")">Nummer</a></th>
+            <th><a asp-page="Index" asp-all-route-data="@Model.SortRoute("Name")">Name</a></th>
+            <th><a asp-page="Index" asp-all-route-data="@Model.SortRoute("City")">Ort</a></th>
+            <th>Warengruppe</th>
+            <th>Einstufung</th>
+            <th><a asp-page="Index" asp-all-route-data="@Model.SortRoute("CreditLimit")">Bestelllimit</a></th>
+            <th>Geändert</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+        @foreach (var supplier in Model.Rows)
+        {
+            <tr>
+                <td>@supplier.Number</td>
+                <td><a asp-page="Edit" asp-route-id="@supplier.Id">@supplier.Name</a></td>
+                <td>@supplier.City</td>
+                <td>@supplier.Category</td>
+                <td>@supplier.Rating</td>
+                <td class="num">@supplier.CreditLimit.ToString("C")</td>
+                <td>@supplier.Changed.ToString("d")</td>
+                <td>@(supplier.Blocked ? "gesperrt" : "aktiv")</td>
+                <td>
+                    @* The form posts to the address the user is on: filter, column, direction and page come along. *@
+                    <form method="post" asp-page-handler="Toggle" asp-all-route-data="@Model.PageRoute(Model.P)">
+                        <input type="hidden" name="id" value="@supplier.Id" />
+                        <button type="submit">@(supplier.Blocked ? "Entsperren" : "Sperren")</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </table>
+    @if (Model.PageCount > 1)
+    {
+        <div class="pager">
+            @for (var number = 1; number <= Model.PageCount; number++)
+            {
+                if (number == Model.P)
+                {
+                    <span>@number</span>
+                }
+                else
+                {
+                    <a asp-page="Index" asp-all-route-data="@Model.PageRoute(number)">@number</a>
+                }
+            }
+        </div>
+    }
+}

@@ -1,0 +1,17 @@
+body { font-family: Segoe UI, Arial, sans-serif; font-size: 14px; margin: 0; color: #222; }
+.header { background: #1f3a5f; color: #fff; padding: 10px 20px; }
+.header .app { font-weight: bold; margin-right: 30px; }
+.header a { color: #fff; margin-right: 15px; }
+.content { padding: 10px 20px; }
+.toolbar { margin: 10px 0; }
+.filter { margin: 10px 0; padding: 10px; background: #eef2f7; }
+.filter label { margin: 0 5px 0 15px; }
+.grid { border-collapse: collapse; width: 100%; }
+.grid th, .grid td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #ddd; }
+.grid .num { text-align: right; }
+.message { display: block; margin: 10px 0; color: #1b5e20; }
+.errors, .error { color: #b00020; }
+.form .row { margin: 6px 0; }
+.form .row label { display: inline-block; width: 140px; }
+.form input[type=text], .form select { width: 260px; }
+.pager a, .pager span { margin-right: 8px; }
