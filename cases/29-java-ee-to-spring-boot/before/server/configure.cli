@@ -1,0 +1,6 @@
+# What an administrator typed into the server once: the JDBC driver and the data source.
+embed-server --std-out=echo
+module add --name=org.postgresql --resources=${POSTGRESQL_JAR} --dependencies=javax.api,javax.transaction.api
+/subsystem=datasources/jdbc-driver=postgresql:add(driver-name=postgresql,driver-module-name=org.postgresql,driver-class-name=org.postgresql.Driver)
+data-source add --name=SeminarsDS --jndi-name=java:jboss/datasources/SeminarsDS --driver-name=postgresql --connection-url=${env.SEMINARS_DB_URL} --user-name=${env.SEMINARS_DB_USER} --password=${env.SEMINARS_DB_PASSWORD} --min-pool-size=2 --max-pool-size=20
+stop-embedded-server

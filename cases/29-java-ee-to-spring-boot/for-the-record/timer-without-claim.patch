@@ -1,0 +1,44 @@
+--- a/src/main/java/com/example/seminars/BookingService.java
++++ b/src/main/java/com/example/seminars/BookingService.java
+@@ -68,11 +68,8 @@
+         if (!"CONFIRMED".equals(booking.getStatus()) && !"PROVISIONAL".equals(booking.getStatus())) {
+             throw new BookingRejected("Booking " + number + " is " + booking.getStatus().toLowerCase() + ".");
+         }
+-        booking.setStatus("CANCELLED");
+-        booking.setHoldUntil(null);
++        release(booking, "CANCELLED");
+         booking.setCancelledAt(new Date());
+-        courses.freeSeat(booking.getCourse());
+-        budget.refund(booking.getCostCenter(), courses.find(booking.getCourse()).getPrice());
+         return booking;
+     }
+ 
+@@ -101,20 +98,16 @@
+         List<Booking> due = em.createQuery(
+                 "SELECT b FROM Booking b WHERE b.status = 'PROVISIONAL' AND b.holdUntil < :now", Booking.class)
+                 .setParameter("now", new Date()).getResultList();
+-        int expired = 0;
+         for (Booking booking : due) {
+-            // Every instance runs the timer. The one whose UPDATE changes the row releases the seat;
+-            // the other one waits for that row, finds the status changed and changes nothing.
+-            int claimed = em.createQuery(
+-                    "UPDATE Booking b SET b.status = 'EXPIRED', b.holdUntil = NULL WHERE b.id = :id AND b.status = 'PROVISIONAL'")
+-                    .setParameter("id", booking.getId()).executeUpdate();
+-            if (claimed == 1) {
+-                courses.freeSeat(booking.getCourse());
+-                budget.refund(booking.getCostCenter(), courses.find(booking.getCourse()).getPrice());
+-                expired++;
+-            }
++            release(booking, "EXPIRED");
+         }
+-        return expired;
++        return due.size();
+     }
+ 
++    private void release(Booking booking, String status) {
++        booking.setStatus(status);
++        booking.setHoldUntil(null);
++        courses.freeSeat(booking.getCourse());
++        budget.refund(booking.getCostCenter(), courses.find(booking.getCourse()).getPrice());
++    }
+ }

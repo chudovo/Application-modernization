@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee" version="4.0">
+
+  <!-- Who may call the API is decided here and in the server: the users and their roles
+       are in application-users.properties and application-roles.properties of WildFly. -->
+  <security-constraint>
+    <web-resource-collection>
+      <web-resource-name>health</web-resource-name>
+      <url-pattern>/api/health</url-pattern>
+    </web-resource-collection>
+  </security-constraint>
+  <security-constraint>
+    <web-resource-collection>
+      <web-resource-name>api</web-resource-name>
+      <url-pattern>/api/*</url-pattern>
+    </web-resource-collection>
+    <auth-constraint>
+      <role-name>clerk</role-name>
+      <role-name>manager</role-name>
+    </auth-constraint>
+  </security-constraint>
+
+  <login-config>
+    <auth-method>BASIC</auth-method>
+    <realm-name>ApplicationRealm</realm-name>
+  </login-config>
+
+  <security-role><role-name>clerk</role-name></security-role>
+  <security-role><role-name>manager</role-name></security-role>
+</web-app>
