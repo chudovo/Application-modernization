@@ -1,0 +1,6 @@
+target/
+build/
+work/
+result.json
+compare.json
+__pycache__/

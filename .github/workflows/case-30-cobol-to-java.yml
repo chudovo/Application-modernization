@@ -1,0 +1,67 @@
+name: case-30 COBOL to Java
+
+on:
+  push:
+    paths: ["cases/30-cobol-to-java/**", ".github/workflows/case-30-cobol-to-java.yml"]
+  pull_request:
+    paths: ["cases/30-cobol-to-java/**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cases/30-cobol-to-java
+
+jobs:
+  contract:
+    name: Contract against ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: GnuCOBOL
+        run: sudo apt-get update -q && sudo apt-get install -y -q gnucobol3 && cobc --version | head -1
+      - name: Contract, files as GnuCOBOL reads them
+        run: ./run.sh ${{ matrix.version }}
+      - name: Contract, files as they lie on the host (EBCDIC, the Java version only)
+        if: matrix.version == 'after'
+        run: ./run.sh after ebcdic
+      - name: Parallel run on 20 000 accounts, COBOL and Java
+        if: matrix.version == 'after'
+        run: ./run.sh after parallel
+      - name: Parallel run on 20 000 accounts, COBOL with the arithmetic of the older compilers
+        if: matrix.version == 'before'
+        run: ./run.sh before parallel
+
+  for-the-record:
+    name: Expected to fail (first port)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: GnuCOBOL
+        run: sudo apt-get update -q && sudo apt-get install -y -q gnucobol3 && cobc --version | head -1
+      - name: Contract (green only if exactly the expected checks fail)
+        run: |
+          ./run.sh first-port && code=0 || code=$?
+          scripts/expect-failed.py c16 c17 c18 c19 c20 c21 c22 c23 c24 c25 c26
+      - name: Parallel run, full set (green only if the first port stops with exit code 1)
+        run: |
+          ./run.sh first-port parallel && code=0 || code=$?
+          test "$(cat contract/work/new/RC)" = 1
+          test "$(cat contract/work/old/RC)" = 4
+      - name: Parallel run, clean set (green only if balances differ)
+        run: |
+          ./run.sh first-port parallel clean && code=0 || code=$?
+          python3 -c "import json; r = json.load(open('contract/compare.json')); assert r['differing'] > 0 and r['REJOUT'], r"
