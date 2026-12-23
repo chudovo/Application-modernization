@@ -1,0 +1,65 @@
+@page "{id:int?}"
+@model AngebotModel
+@{ ViewData["Title"] = Model.Titel; }
+<h1>@Model.Titel</h1>
+<p><a href="/">Zurück zur Liste</a></p>
+@if (Model.Vorhanden)
+{
+<form id="angebot" method="post">
+    <p>
+        <label>Kunde:
+            <select name="KdNr">
+                <option value="0"></option>
+                @foreach (System.Data.DataRow k in Model.Kunden.Rows)
+                {
+                    <option value="@k["KdNr"]" selected="@(Convert.ToInt32(k["KdNr"]) == Model.KdNr)">@k["Name"]</option>
+                }
+            </select>
+        </label>
+    </p>
+    <p>
+        <label>Artikel: <input name="NeuArtNr" value="@Model.NeuArtNr" /></label>
+        <label>Menge: <input name="NeuMenge" value="@Model.NeuMenge" size="6" /></label>
+        @if (Model.HinzufuegenEnabled)
+        {
+            <button id="hinzufuegen" type="submit" asp-page-handler="Hinzufuegen">Hinzufügen</button>
+        }
+    </p>
+    <table id="positionen">
+        <thead><tr><th>Artikel</th><th>Bezeichnung</th><th class="zahl">Menge</th><th class="zahl">Preis/100</th><th class="zahl">Betrag</th><th class="zahl">Zuschlag</th></tr></thead>
+        <tbody>
+            @foreach (System.Data.DataRow p in Model.Positionen.Rows)
+            {
+                <tr>
+                    <td>@p["ArtNr"]</td><td>@p["Bezeichnung"]</td><td class="zahl">@p["Menge"]</td>
+                    <td class="zahl">@Convert.ToDouble(p["Einzelpreis"]).ToString("#,##0.00")</td>
+                    <td class="zahl">@Convert.ToDouble(p["Betrag"]).ToString("#,##0.00")</td>
+                    <td class="zahl">@Convert.ToDouble(p["Zuschlag"]).ToString("#,##0.00")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p>
+        <label>Rabatt %: <input name="Rabatt" value="@Model.Rabatt" size="5" /></label>
+        <label>Gültig bis: <input name="GueltigBis" value="@Model.GueltigBis" size="10" /></label>
+    </p>
+    <table class="summen">
+        <tr><td>Netto:</td><td class="zahl" id="netto">@Model.Netto</td></tr>
+        <tr><td>MwSt 19 %:</td><td class="zahl" id="mwst">@Model.MwSt</td></tr>
+        <tr><td>Brutto:</td><td class="zahl" id="brutto">@Model.Brutto</td></tr>
+    </table>
+    <p>Status: <span id="status">@Model.Status</span></p>
+    <p id="hinweis">@Model.Hinweis</p>
+    <p>
+        @if (Model.SpeichernEnabled)
+        {
+            <button id="speichern" type="submit" asp-page-handler="Speichern">Speichern</button>
+        }
+        @if (Model.FreigebenEnabled)
+        {
+            <button id="freigeben" type="submit" asp-page-handler="Freigeben">Freigeben</button>
+        }
+    </p>
+</form>
+}
+<p id="meldung">@Model.Meldung</p>

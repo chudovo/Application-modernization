@@ -1,0 +1,90 @@
+name: case-31 VB.NET WinForms to ASP.NET Core
+
+on:
+  push:
+    paths: ["cases/31-vb-winforms-to-web/**", ".github/workflows/case-31-vb-winforms-to-web.yml"]
+  pull_request:
+    paths: ["cases/31-vb-winforms-to-web/**"]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: The desktop application, the first port and the finished web application on Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: cases/31-vb-winforms-to-web
+    env:
+      ANGEBOTE_DB: ${{ github.workspace }}\angebote.db
+      DESK_HOST: ${{ github.workspace }}\cases\31-vb-winforms-to-web\harness\DeskHost\bin\Release\net48\DeskHost.exe
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the desktop application with its host, the two web applications and the checks
+        run: |
+          dotnet build harness/DeskHost -c Release --nologo; if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet build first-port/Angebote.Web -c Release --nologo; if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet build after/Angebote.Web -c Release --nologo; if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet build contract -c Release --nologo; if ($LASTEXITCODE -ne 0) { exit 1 }
+          "Windows: " + (Get-CimInstance Win32_OperatingSystem).Caption + ", .NET Framework release " + (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full").Release + ", .NET SDK " + (dotnet --version) + ", culture " + (Get-Culture).Name
+      - name: The 30 checks against the desktop application
+        run: dotnet contract/bin/Release/net10.0/Contract.dll contract winforms
+      - name: The desktop application with 20,000 quotes
+        run: dotnet contract/bin/Release/net10.0/Contract.dll volume winforms
+      # One step: a process started in a step does not outlive it.
+      - name: The 30 checks against the finished web application, both applications side by side, the arithmetic, 20,000 quotes
+        run: |
+          $app = Start-Process dotnet -ArgumentList "bin/Release/net10.0/Angebote.Web.dll", "--urls", "http://localhost:5080" -WorkingDirectory after/Angebote.Web -RedirectStandardOutput after.log -RedirectStandardError after.err -PassThru
+          $env:APP_URL = "http://localhost:5080"
+          $env:APP_NAME = "finished version"
+          foreach ($i in 1..60) { try { Invoke-WebRequest "$env:APP_URL/Anmeldung" -UseBasicParsing -TimeoutSec 5 | Out-Null; break } catch { Start-Sleep -Seconds 1 } }
+          $result = 0
+          dotnet contract/bin/Release/net10.0/Contract.dll contract web; if ($LASTEXITCODE -ne 0) { $result = 1 }
+          dotnet contract/bin/Release/net10.0/Contract.dll side-by-side; if ($LASTEXITCODE -ne 0) { $result = 1 }
+          dotnet contract/bin/Release/net10.0/Contract.dll arithmetic; if ($LASTEXITCODE -ne 0) { $result = 1 }
+          dotnet contract/bin/Release/net10.0/Contract.dll volume web; if ($LASTEXITCODE -ne 0) { $result = 1 }
+          Stop-Process -Id $app.Id -Force
+          if ($result -ne 0) { Get-Content after.log, after.err }
+          exit $result
+      - name: The first port fails the checks the README lists, and with 20,000 quotes
+        run: |
+          $app = Start-Process dotnet -ArgumentList "bin/Release/net10.0/Angebote.Web.dll", "--urls", "http://localhost:5082" -WorkingDirectory first-port/Angebote.Web -RedirectStandardOutput first.log -RedirectStandardError first.err -PassThru
+          $env:APP_URL = "http://localhost:5082"
+          $env:APP_NAME = "first port"
+          foreach ($i in 1..60) { try { Invoke-WebRequest "$env:APP_URL/Anmeldung" -UseBasicParsing -TimeoutSec 5 | Out-Null; break } catch { Start-Sleep -Seconds 1 } }
+          $result = 0
+          dotnet contract/bin/Release/net10.0/Contract.dll contract web --expect-failures K1,K2,K3,K4,K5,C1,C2,C3,R1,R2,R3,D1,D2,S1,S2,L1,L2,F1; if ($LASTEXITCODE -ne 0) { $result = 1 }
+          dotnet contract/bin/Release/net10.0/Contract.dll volume web; if ($LASTEXITCODE -ne 0) { $result = 1 }
+          Stop-Process -Id $app.Id -Force
+          if ($result -ne 0) { Get-Content first.log, first.err }
+          exit $result
+
+  linux:
+    name: The finished web application and the first port on Linux
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/31-vb-winforms-to-web
+    env:
+      ANGEBOTE_DB: ${{ github.workspace }}/angebote.db
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build first-port/Angebote.Web -c Release --nologo && dotnet build after/Angebote.Web -c Release --nologo && dotnet build contract -c Release --nologo
+      - name: The 30 checks against the finished web application
+        run: |
+          (cd after/Angebote.Web && dotnet bin/Release/net10.0/Angebote.Web.dll --urls http://localhost:5080 > ../../after.log 2>&1 &)
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5080/Anmeldung && break; sleep 1; done
+          APP_URL=http://localhost:5080 dotnet contract/bin/Release/net10.0/Contract.dll contract web
+      - name: The first port fails the checks the README lists
+        run: |
+          (cd first-port/Angebote.Web && dotnet bin/Release/net10.0/Angebote.Web.dll --urls http://localhost:5082 > ../../first.log 2>&1 &)
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:5082/Anmeldung && break; sleep 1; done
+          APP_URL=http://localhost:5082 dotnet contract/bin/Release/net10.0/Contract.dll contract web --expect-failures K1,K2,K3,K4,K5,C1,C2,C3,R1,R2,R3,D1,D2,S1,S2,L1,L2,F1

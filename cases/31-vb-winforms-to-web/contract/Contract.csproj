@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
+    <PackageReference Include="AngleSharp" Version="1.11.3" />
+  </ItemGroup>
+
+  <!-- The arithmetic of the two web versions, compiled in for the comparison with the desktop application. -->
+  <ItemGroup>
+    <Compile Include="../after/Angebote.Web/Rechnen.cs" Link="After/Rechnen.cs" />
+    <Compile Include="../first-port/Angebote.Web/Rechnen.cs" Link="FirstPort/Rechnen.cs" />
+  </ItemGroup>
+
+</Project>

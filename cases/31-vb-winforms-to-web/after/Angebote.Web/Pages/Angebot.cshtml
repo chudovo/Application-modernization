@@ -1,0 +1,78 @@
+@page "{nr:int?}"
+@model AngebotModel
+@{ ViewData["Title"] = Model.Titel; }
+<h1>@Model.Titel</h1>
+<p><a href="/">Zurück zur Liste</a></p>
+@if (Model.Vorhanden)
+{
+<form id="angebot" method="post">
+    @* What the page was built from. The lines travel with the form: the server keeps nothing between two clicks. *@
+    <input type="hidden" name="Stand" value="@Model.Stand" />
+    <p>
+        <label>Kunde:
+            <select name="KdNr">
+                <option value="0"></option>
+                @foreach (var k in Model.Kunden)
+                {
+                    <option value="@k.KdNr" selected="@(k.KdNr == Model.KdNr)">@k.Name</option>
+                }
+            </select>
+        </label>
+    </p>
+    <p>
+        <label>Artikel: <input name="NeuArtNr" value="@Model.NeuArtNr" /></label>
+        <label>Menge: <input name="NeuMenge" value="@Model.NeuMenge" size="6" /></label>
+        @if (Model.DarfSpeichern)
+        {
+            <button id="hinzufuegen" type="submit" asp-page-handler="Hinzufuegen">Hinzufügen</button>
+        }
+    </p>
+    <table id="positionen">
+        <thead><tr><th>Artikel</th><th>Bezeichnung</th><th class="zahl">Menge</th><th class="zahl">Preis/100</th><th class="zahl">Betrag</th><th class="zahl">Zuschlag</th></tr></thead>
+        <tbody>
+            @foreach (var p in Model.Zeilen)
+            {
+                <tr>
+                    <td>@p.ArtNr<input type="hidden" name="PosId" value="@p.Id" /><input type="hidden" name="PosArtNr" value="@p.ArtNr" /><input type="hidden" name="PosMenge" value="@p.Menge" /></td>
+                    <td>@p.Bezeichnung</td><td class="zahl">@p.Menge</td>
+                    <td class="zahl">@Deutsch.Betrag(p.Einzelpreis)</td><td class="zahl">@Deutsch.Betrag(p.Betrag)</td><td class="zahl">@Deutsch.Betrag(p.Zuschlag)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p>
+        <label>Rabatt %: <input name="Rabatt" value="@Model.Rabatt" size="5" /></label>
+        <label>Gültig bis: <input name="GueltigBis" value="@Model.GueltigBis" size="10" /></label>
+    </p>
+    <table class="summen">
+        <tr><td>Netto:</td><td class="zahl" id="netto">@Deutsch.Betrag(Model.Netto)</td></tr>
+        <tr><td>MwSt 19 %:</td><td class="zahl" id="mwst">@Deutsch.Betrag(Model.MwSt)</td></tr>
+        <tr><td>Brutto:</td><td class="zahl" id="brutto">@Deutsch.Betrag(Model.Brutto)</td></tr>
+    </table>
+    <p>Status: <span id="status">@Model.Status</span></p>
+    <p id="hinweis">@Model.Hinweis</p>
+    @if (Model.Frage != null)
+    {
+        @* The message box of the desktop application: the question goes out with the page, the answer comes back with the next request. *@
+        <p id="frage">@Model.Frage</p>
+        <p>
+            <button id="bestaetigen" type="submit" name="Bestaetigt" value="ja" asp-page-handler="Speichern">Ja, speichern</button>
+            <a href="@Request.Path">Nein</a>
+        </p>
+    }
+    else
+    {
+        <p>
+            @if (Model.DarfSpeichern)
+            {
+                <button id="speichern" type="submit" asp-page-handler="Speichern">Speichern</button>
+            }
+            @if (Model.DarfFreigeben)
+            {
+                <button id="freigeben" type="submit" asp-page-handler="Freigeben">Freigeben</button>
+            }
+        </p>
+    }
+</form>
+}
+<p id="meldung">@Model.Meldung</p>

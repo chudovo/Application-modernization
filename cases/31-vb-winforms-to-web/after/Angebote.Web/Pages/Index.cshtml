@@ -1,0 +1,24 @@
+@page
+@model IndexModel
+@{ ViewData["Title"] = "Angebote - " + User.Identity.Name; }
+<h1>Angebote</h1>
+<form method="get">
+    <label>Suche: <input name="suche" value="@Model.Suche" /></label>
+    <button type="submit">Suchen</button>
+    <a href="/Angebot">Neu</a>
+</form>
+<table id="angebote">
+    <thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th>Ort</th><th class="zahl">Brutto</th><th>Status</th></tr></thead>
+    <tbody>
+        @foreach (var z in Model.Zeilen)
+        {
+            <tr><td><a href="/Angebot/@z.Nr">@z.Nr</a></td><td>@Deutsch.Datum(z.Datum)</td><td>@z.Kunde</td><td>@z.Ort</td><td class="zahl">@Deutsch.Betrag(z.Brutto)</td><td>@z.Status</td></tr>
+        }
+    </tbody>
+</table>
+<p><span id="anzahl">@Model.Treffer von @Model.Alle Angeboten</span>@if (Model.Seiten > 1)
+{
+    <span id="seite">, Seite @Model.Seite von @Model.Seiten</span>
+    @if (Model.Seite > 1) { <a asp-page="Index" asp-route-suche="@Model.Suche" asp-route-seite="@(Model.Seite - 1)">zurück</a> }
+    @if (Model.Seite < Model.Seiten) { <a asp-page="Index" asp-route-suche="@Model.Suche" asp-route-seite="@(Model.Seite + 1)">weiter</a> }
+}</p>

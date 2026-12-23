@@ -1,0 +1,19 @@
+@page
+@model IndexModel
+@{ ViewData["Title"] = "Angebote - " + Globals.Benutzer; }
+<h1>Angebote</h1>
+<form method="get">
+    <label>Suche: <input name="suche" value="@Model.Suche" /></label>
+    <button type="submit">Suchen</button>
+    <a href="/Angebot">Neu</a>
+</form>
+<table id="angebote">
+    <thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th>Ort</th><th class="zahl">Brutto</th><th>Status</th></tr></thead>
+    <tbody>
+        @foreach (var z in Model.Zeilen)
+        {
+            <tr><td><a href="/Angebot/@z[0]">@z[0]</a></td><td>@z[1]</td><td>@z[2]</td><td>@z[3]</td><td class="zahl">@z[4]</td><td>@z[5]</td></tr>
+        }
+    </tbody>
+</table>
+<p id="anzahl">@Model.Anzahl</p>
