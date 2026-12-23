@@ -42,3 +42,4 @@ and are maintained by [Chudovo](https://chudovo.com/).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+| 31 | [VB.NET WinForms to ASP.NET Core](cases/31-vb-winforms-to-web/) | a quote desk as a Windows Forms application in Visual Basic on .NET Framework 4.8: global variables, rules in `Click` handlers, a `MsgBox` in the middle of saving, a lock column, the regional settings of the workplace | the same desk as Razor Pages on .NET 10 on the same database: the Visual Basic arithmetic written out, rules checked on every request, the question as a page, no state on the server, usable next to the desktop application | [EN](https://legacymodernizationhub.com/cases/winforms-to-web-application-migration/), [DE](https://legacy-modernisierung.de/fallbeispiele/winforms-zu-webanwendung-migration/) |
