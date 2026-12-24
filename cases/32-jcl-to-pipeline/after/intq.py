@@ -4,7 +4,7 @@
     intq.py --data DIR --last 20260630 --this 20260930 --quarter Y26Q3
 
 Whatever starts it (cron, a Kubernetes Job, an Airflow task) needs to know three things:
-  exit code 0   the quarter is done. Rejected transactions are a result, not a failure; the summary counts them.
+  exit code 0   the quarter is done. Rejected transactions are a result, not a failure; the summary says whether there were any.
   exit code 1   the quarter is not done. Fix the cause and start the same command again: it carries on.
   exit code 3   another copy is working on this directory.
 

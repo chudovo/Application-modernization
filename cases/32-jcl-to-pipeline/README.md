@@ -25,7 +25,7 @@ implementation. What that does and does not prove is listed under
 | Current and new master | `MASTER(0)`, `MASTER(+1)`, resolved once per job | decided once per quarter and written into the run record |
 | Cleaning up after return code 12 | a step of its own (`STEP025`) | nothing to clean: the files never appeared |
 | After a failure | `RESTART=STEP030` on the job card, by the runbook | start the same command again |
-| Rejected transactions | return code 4 | exit code 0, counted in the summary |
+| Rejected transactions | return code 4 | exit code 0, `"rejects": true` in the summary |
 | Two copies at once | not possible: one job name, one job | a lock on the directory |
 | Contract | 22 / 22 | 22 / 22, and 4 / 4 on what the host never did to a job |
 | 20,000 accounts | | everything left for other jobs identical to the old job |
