@@ -1,0 +1,52 @@
+name: case-32 JCL to a pipeline
+
+on:
+  push:
+    paths: ["cases/32-jcl-to-pipeline/**", "cases/30-cobol-to-java/**", ".github/workflows/case-32-jcl-to-pipeline.yml"]
+  pull_request:
+    paths: ["cases/32-jcl-to-pipeline/**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cases/32-jcl-to-pipeline
+
+jobs:
+  contract:
+    name: Contract against ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: GnuCOBOL
+        run: sudo apt-get update -q && sudo apt-get install -y -q gnucobol3 && cobc --version | head -1 && java -version 2>&1 | head -1 && python3 --version
+      - name: Contract
+        run: ./run.sh ${{ matrix.version }}
+      - name: The old job and the new ones on 20 000 accounts
+        if: matrix.version == 'after'
+        run: |
+          ./run.sh parallel
+          python3 -c "import json; r = json.load(open('contract/parallel.json')); f = r['first-port']; assert r['after']['same'] and not f['same'] and not f['delivered'] and f['differing'] > 0, r"
+
+  for-the-record:
+    name: Expected to fail (first port)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Contract (green only if exactly the expected checks fail)
+        run: |
+          ./run.sh first-port && code=0 || code=$?
+          scripts/expect.py c07 c08 c09 c10 c11 c16 c17 c19 c20 c21 c22 p01 p02 p03

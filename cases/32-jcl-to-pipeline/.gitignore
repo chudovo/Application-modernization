@@ -1,0 +1,5 @@
+build/
+work/
+result.json
+parallel.json
+__pycache__/
