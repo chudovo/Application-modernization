@@ -1,0 +1,79 @@
+name: case-33 Struts to Spring Boot
+
+on:
+  push:
+    paths: ["cases/33-struts-to-spring-boot/**", ".github/workflows/case-33-struts-to-spring-boot.yml"]
+  pull_request:
+    paths: ["cases/33-struts-to-spring-boot/**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cases/33-struts-to-spring-boot
+
+jobs:
+  contract:
+    name: Contract against ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [before, after]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            21
+          cache: maven
+      - name: Contract
+        run: JAVA8_HOME="$JAVA_HOME_8_X64" JAVA21_HOME="$JAVA_HOME_21_X64" ./run.sh ${{ matrix.version }}
+      - name: What the old application does and the new one does not (the old version only)
+        if: matrix.version == 'before'
+        run: JAVA8_HOME="$JAVA_HOME_8_X64" JAVA21_HOME="$JAVA_HOME_21_X64" ./run.sh before difference
+      - name: Size of what is deployed
+        run: |
+          ls -l ${{ matrix.version }}/target/expenses.war
+          if [ "${{ matrix.version }}" = before ]; then ls -l .server/*.zip; du -sm .server/apache-tomcat-*; fi
+      - name: Warnings and errors in the log of the application
+        run: grep -cE " WARN | ERROR |WARNING|SEVERE" ${{ matrix.version }}/target/server.log || true
+
+  for-the-record:
+    name: Expected to fail (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: first port, contract
+            version: first-port
+            groups: contract
+            expected: c06 c07 c09 c10 c13 c16 c17 c18 c19 c21 c23 c24
+          - name: finished version, the two differences decided on purpose
+            version: after
+            groups: difference
+            expected: d01 d02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            21
+          cache: maven
+      - name: Run (the job is green only if exactly the expected checks fail)
+        run: |
+          JAVA8_HOME="$JAVA_HOME_8_X64" JAVA21_HOME="$JAVA_HOME_21_X64" ./run.sh ${{ matrix.version }} ${{ matrix.groups }} > run.log 2>&1 && code=0 || code=$?
+          grep -E "^==|Tests run:" run.log | cut -c1-200 || true
+          scripts/expect-failed.py ${{ matrix.expected }}
+      - name: Warnings and errors in the log of the application
+        run: grep -E " WARN | ERROR " ${{ matrix.version }}/target/server.log | cut -c1-300 || true
+      - name: Difference between the first port and the finished version
+        if: matrix.version == 'first-port'
+        run: |
+          diff -rq first-port/src after/src | wc -l
+          find after/src -type f | wc -l
+          diff -ru first-port/src after/src | grep -cE "^[+-][^+-]" || true

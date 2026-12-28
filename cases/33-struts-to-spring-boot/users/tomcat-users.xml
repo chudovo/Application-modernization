@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- conf/tomcat-users.xml of the old server. The passwords are in plain text, as they were. -->
+<tomcat-users xmlns="http://tomcat.apache.org/xml" version="1.0">
+  <role rolename="employee"/>
+  <role rolename="approver"/>
+  <user username="anna" password="anna-pass" roles="employee"/>
+  <user username="bernd" password="bernd-pass" roles="employee"/>
+  <user username="carla" password="carla-pass" roles="employee,approver"/>
+</tomcat-users>

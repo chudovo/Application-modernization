@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE struts-config PUBLIC "-//Apache Software Foundation//DTD Struts Configuration 1.3//EN"
+        "http://struts.apache.org/dtds/struts-config_1_3.dtd">
+<struts-config>
+
+  <form-beans>
+    <form-bean name="claimForm" type="com.example.expenses.web.ClaimForm"/>
+    <form-bean name="approveForm" type="org.apache.struts.action.DynaActionForm">
+      <form-property name="id" type="java.lang.String"/>
+    </form-bean>
+  </form-beans>
+
+  <global-exceptions>
+    <exception type="com.example.expenses.ClaimNotFoundException" key="error.claim.notfound"
+               path="/WEB-INF/jsp/error.jsp"/>
+  </global-exceptions>
+
+  <action-mappings>
+    <action path="/claims" type="com.example.expenses.web.ClaimListAction">
+      <forward name="list" path="/WEB-INF/jsp/list.jsp"/>
+    </action>
+
+    <action path="/claim" type="com.example.expenses.web.ClaimAction" parameter="method">
+      <forward name="show" path="/WEB-INF/jsp/show.jsp"/>
+    </action>
+
+    <!-- The wizard. One form for all steps; scope="session" is also what Struts takes if nothing is written. -->
+    <action path="/new" type="com.example.expenses.web.NewClaimAction"
+            name="claimForm" scope="session" validate="false">
+      <forward name="step1" path="/WEB-INF/jsp/step1.jsp"/>
+    </action>
+    <action path="/step1" type="com.example.expenses.web.Step1Action"
+            name="claimForm" scope="session" validate="true" cancellable="true" input="/WEB-INF/jsp/step1.jsp">
+      <forward name="step2" path="/WEB-INF/jsp/step2.jsp"/>
+      <forward name="cancelled" path="/claims.do" redirect="true"/>
+    </action>
+    <action path="/step2" type="com.example.expenses.web.Step2Action"
+            name="claimForm" scope="session" validate="true" cancellable="true" input="/WEB-INF/jsp/step2.jsp">
+      <forward name="confirm" path="/WEB-INF/jsp/confirm.jsp"/>
+      <forward name="cancelled" path="/claims.do" redirect="true"/>
+    </action>
+    <action path="/save" type="com.example.expenses.web.SaveAction"
+            name="claimForm" scope="session" validate="false">
+      <forward name="saved" path="/claims.do" redirect="true"/>
+    </action>
+
+    <action path="/approve" type="com.example.expenses.web.ApproveAction"
+            name="approveForm" scope="request" validate="false" roles="approver">
+      <forward name="approved" path="/claim.do?method=show" redirect="true"/>
+    </action>
+  </action-mappings>
+
+  <message-resources parameter="ApplicationResources"/>
+
+  <plug-in className="com.example.expenses.web.StartupPlugIn"/>
+  <plug-in className="org.apache.struts.validator.ValidatorPlugIn">
+    <set-property property="pathnames"
+                  value="/org/apache/struts/validator/validator-rules.xml,/WEB-INF/validation.xml"/>
+  </plug-in>
+
+</struts-config>
