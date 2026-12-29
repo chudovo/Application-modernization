@@ -139,7 +139,7 @@ summarize >> report`, and `retries=2`. On a quiet night it loads every receipt a
 | c10 | Nobody is told that the export of store 03 is missing. | `MAILTO`. cron mailed every line a job printed. Airflow keeps it in the log of the task. |
 | c12 | Nobody is told which file is broken and in which line. | The same. |
 | c04 | The store management gets no report, on any morning. | `report.py` prints the report. That it reached anybody was the work of the second `MAILTO`. |
-| c16 | A correction that arrives at ten past four is not in the report. | The four hours between `load.py` and `corrections.py` were not a dependency. They were waiting for the stores. With arrows the corrections are applied minutes after one. |
+| c16 | A correction that arrives at ten past four is not in the report. | The four hours between `load.py` and `corrections.py` were not a dependency. They were waiting for the stores. With arrows the corrections are applied minutes after the load. |
 | c07 | The night starts at 02:00 German time. | A cron expression in a DAG is read in UTC unless the DAG says otherwise. The crontab was read on the clock of the server. |
 | c08 | In summer it starts at 03:00. | The same. |
 
