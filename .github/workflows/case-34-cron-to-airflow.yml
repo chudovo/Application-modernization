@@ -1,0 +1,73 @@
+name: case-34 cron to Airflow
+
+on:
+  push:
+    paths: ["cases/34-cron-to-airflow/**", ".github/workflows/case-34-cron-to-airflow.yml"]
+  pull_request:
+    paths: ["cases/34-cron-to-airflow/**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cases/34-cron-to-airflow
+
+jobs:
+  before:
+    name: Contract against the crontab
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: pytest
+        run: sudo apt-get update -q && sudo apt-get install -y -q python3-pytest && python3 --version
+      - name: Contract and the two differences
+        run: ./run.sh before
+      - run: scripts/expect.py
+      - name: The numbers the README quotes
+        run: ./run.sh facts before
+
+  real-cron:
+    name: The harness compared with the cron daemon
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: cron and pytest
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q cron python3-pytest
+          dpkg-query -W cron; cat /etc/default/locale || true; ls -l /usr/sbin/sendmail || true
+      - name: One night under cron, the same night under the harness
+        run: ./run.sh real-cron -s
+      - run: scripts/expect.py
+
+  airflow:
+    name: ${{ matrix.version }} on Airflow
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: after
+            fails: d01 d02
+          - version: first-hour
+            fails: ""
+          - version: first-port
+            fails: c04 c07 c08 c09 c10 c11 c12 c13 c15 c16 p01 p02
+    env:
+      CASE34_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: cases/34-cron-to-airflow/requirements.txt
+      - name: Checks (green only if exactly the expected ones fail)
+        run: |
+          ./run.sh ${{ matrix.version }} -s || true
+          .venv/bin/airflow version
+          scripts/expect.py ${{ matrix.fails }}
+      - name: The numbers the README quotes
+        if: matrix.version != 'first-hour'
+        run: ./run.sh facts ${{ matrix.version }}
+      - name: Airflow log
+        if: failure()
+        run: tail -n 200 /tmp/case34-*/airflow.log || true

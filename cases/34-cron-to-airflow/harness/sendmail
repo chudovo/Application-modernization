@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""Stands in for /usr/sbin/sendmail: keeps every message as a file. cron and notify.py call it the same way."""
+import os, sys, time
+spool = os.environ.get("ETL_MAIL_SPOOL", "/tmp/case34-mail")
+os.makedirs(spool, exist_ok=True)
+name = os.path.join(spool, "%d-%d.eml" % (time.time_ns(), os.getpid()))
+with open(name + ".tmp", "wb") as f:
+    f.write(sys.stdin.buffer.read())
+os.rename(name + ".tmp", name)

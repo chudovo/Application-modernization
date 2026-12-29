@@ -1,0 +1,12 @@
+# crontab of the user etl on the server sales01. The server runs on German time.
+# The home directory of etl is /srv/etl; cron starts every line there.
+MAILTO=betrieb@example.com
+
+# m  h  dom mon dow  command
+0    1  *   *   *    bin/fetch.sh
+30   1  *   *   *    bin/load.py
+30   5  *   *   *    bin/corrections.py
+45   5  *   *   *    bin/summarize.py
+
+MAILTO=filialleitung@example.com
+0    6  *   *   *    bin/report.py

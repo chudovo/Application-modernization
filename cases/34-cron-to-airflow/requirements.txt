@@ -1,0 +1,4 @@
+# Installed by run.sh with the constraints file of the Airflow release:
+# https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt
+apache-airflow==3.4.1
+pytest
