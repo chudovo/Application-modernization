@@ -4,6 +4,7 @@ What is modelled, and compared with the cron daemon of the machine in contract/t
 - a line is started with /bin/sh -c in the home directory of the user;
 - the environment is HOME, LOGNAME, PATH=/usr/bin:/bin, SHELL=/bin/sh, what the crontab sets, and what the machine
   has in /etc/environment and /etc/default/locale (on Debian and Ubuntu cron gets these two through PAM);
+  a daemon started with -P takes PATH from there as well;
 - the exit code is not looked at, and the next line is started whatever the last one did;
 - whatever a line prints, on either stream, is mailed to the MAILTO that stands above it; no output, no mail.
 
@@ -62,15 +63,18 @@ def machine_wide():
     return found
 
 
-def environment_of(line, home, user):
+def environment_of(line, home, user, own_path=True):
+    """own_path=False is a daemon started with -P, which leaves PATH to the machine."""
     env = machine_wide()
-    env.update({"HOME": home, "LOGNAME": user, "PATH": "/usr/bin:/bin", "SHELL": "/bin/sh"})
+    env.update({"HOME": home, "LOGNAME": user, "SHELL": "/bin/sh"})
+    if own_path or "PATH" not in env:
+        env["PATH"] = "/usr/bin:/bin"
     env.update(line.environment)
     return env
 
 
-def start(line, home, user=None, extra=None):
-    env = environment_of(line, home, user or getpass.getuser())
+def start(line, home, user=None, extra=None, own_path=True):
+    env = environment_of(line, home, user or getpass.getuser(), own_path)
     env.update(extra or {})
     return subprocess.Popen(["/bin/sh", "-c", line.command], cwd=home, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

@@ -80,6 +80,9 @@ def both():
     root("chown", "-R", USER, real.home)
     if subprocess.run(["pgrep", "-x", "cron"], stdout=subprocess.DEVNULL).returncode != 0:
         root("cron")
+    daemon = subprocess.run(["ps", "-o", "args=", "-C", "cron"], capture_output=True, text=True).stdout.split()
+    print("the daemon:", " ".join(daemon))
+    own_path = "-P" not in daemon           # -P: cron does not set PATH and leaves it to the machine
     now = datetime.now()
     text, last = crontab_for(now.replace(second=0, microsecond=0) + timedelta(minutes=2 if now.second > 45 else 1))
     with open(os.path.join(base, "crontab"), "w") as f:
@@ -104,7 +107,7 @@ def both():
     with open(os.path.join(base, "crontab")) as f:
         lines = cronlike.parse(f.name)
     for line in lines:
-        process = cronlike.start(line, mine.home, user=USER)
+        process = cronlike.start(line, mine.home, user=USER, own_path=own_path)
         cronlike.finish(process, line, SENDMAIL, user=USER, extra={"ETL_MAIL_SPOOL": mine.spool})
     mine_state = mine.state()
     mine_environment = open(mine.path("environment.txt")).read(), open(mine.path("directory.txt")).read()
