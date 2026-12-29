@@ -1,0 +1,4 @@
+#!/bin/sh
+# date, for the scripts. A seam for the tests: when the file .clock exists, the moment in it is "now".
+if [ -f .clock ]; then exec date -d "$(cat .clock)" "$@"; fi
+exec date "$@"
