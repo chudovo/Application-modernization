@@ -1,0 +1,21 @@
+name: warehouse
+version: "1.0"
+profile: warehouse
+model-paths: [models]
+macro-paths: [macros]
+test-paths: [tests]
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  warehouse:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      # These tables hold years that no source can deliver again. Nothing here may be dropped and rebuilt:
+      # not by --full-refresh, and not by a materialization that swaps tables.
+      +materialized: incremental
+      +incremental_strategy: append
+      +full_refresh: false
+      +on_schema_change: fail

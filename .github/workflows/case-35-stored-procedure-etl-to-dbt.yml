@@ -1,0 +1,50 @@
+name: case-35 stored procedure ETL to dbt
+
+on:
+  push:
+    paths: ["cases/35-stored-procedure-etl-to-dbt/**", ".github/workflows/case-35-stored-procedure-etl-to-dbt.yml"]
+  pull_request:
+    paths: ["cases/35-stored-procedure-etl-to-dbt/**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cases/35-stored-procedure-etl-to-dbt
+
+jobs:
+  checks:
+    name: ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: before
+            fails: ""
+          - version: first-port
+            fails: c04 c05 c06 c07 c08 c09 c10 c11 c12 c14 c15 h02 p01 p02
+          - version: after
+            fails: d01 d02 d03
+    env:
+      CASE35_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: cases/35-stored-procedure-etl-to-dbt/requirements.txt
+      - name: PostgreSQL 16 of the runner, two roles and a database
+        run: |
+          sudo systemctl start postgresql.service
+          pg_isready --timeout=30
+          db/setup.sh
+          psql postgresql://etl:etl@localhost:5432/warehouse -Atc "select version()"
+      - name: Checks (green only if exactly the expected ones fail)
+        run: |
+          ./run.sh ${{ matrix.version }} || true
+          .venv/bin/dbt --version
+          scripts/expect.py ${{ matrix.fails }}
+      - name: A generated month against the procedures
+        if: matrix.version != 'before'
+        run: ./run.sh month ${{ matrix.version }}

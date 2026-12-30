@@ -1,0 +1,16 @@
+version: 2
+sources:
+  - name: src
+    tables:
+      - name: sales_lines
+      - name: articles
+      - name: store_region
+models:
+  - name: fact_sales
+    columns:
+      - name: line_id
+        data_tests: [unique, not_null]
+  - name: agg_daily_revenue
+    columns:
+      - name: day
+        data_tests: [not_null]

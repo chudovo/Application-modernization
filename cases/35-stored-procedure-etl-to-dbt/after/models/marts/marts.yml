@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: fact_sales
+    description: One row per line of a receipt, since the warehouse exists. The export holds three days of it.
+  - name: agg_daily_revenue
+    description: What controlling reads, directly and through reporting.month_revenue.
+  - name: rejects
+    description: Lines of an export that could not be read, per night.
+
+exposures:
+  - name: month_revenue
+    type: analysis
+    description: The view reporting.month_revenue, made by hand. It breaks if agg_daily_revenue is ever dropped.
+    depends_on: [ref('agg_daily_revenue')]
+    owner: {name: Controlling}
