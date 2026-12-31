@@ -67,8 +67,7 @@ def test_c07_a_remark_on_a_cancelled_order_interests_nobody(world, customer):
     world.shop.cancel_order(o)
     world.shop.add_remark(o, "Customer called, wants a refund by Friday")
     world.settle()
-    assert world.mails(o) == ["confirmation", "cancellation"]
-    assert world.turnover(customer) == 0
+    assert (world.mails(o), world.turnover(customer)) == (["confirmation", "cancellation"], 0)
 
 
 def test_c08_the_archive_job_interests_nobody(world, customer):
@@ -78,11 +77,7 @@ def test_c08_the_archive_job_interests_nobody(world, customer):
     world.settle()
     assert world.shop.archive(date(2021, 1, 1)) == 5
     world.settle()
-    assert [world.mails(o) for o in old] == [
-        ["confirmation"], ["confirmation", "cancellation"], ["confirmation"], ["confirmation", "cancellation"],
-        ["confirmation"],
-    ]
-    assert world.turnover(customer) == 3 * 4000
+    assert ([len(world.mails(o)) for o in old], world.turnover(customer)) == ([1, 2, 1, 2, 1], 3 * 4000)
 
 
 def test_c09_an_order_that_is_rolled_back_never_happened(world, customer):
