@@ -1,0 +1,6 @@
+.venv/
+.tools/
+.run/
+__pycache__/
+contract/result.json
+scripts/*.result.json

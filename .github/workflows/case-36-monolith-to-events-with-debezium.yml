@@ -1,0 +1,68 @@
+name: case-36 monolith to events with Debezium
+
+on:
+  push:
+    paths: ["cases/36-monolith-to-events-with-debezium/**", ".github/workflows/case-36-monolith-to-events-with-debezium.yml"]
+  pull_request:
+    paths: ["cases/36-monolith-to-events-with-debezium/**"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cases/36-monolith-to-events-with-debezium
+
+jobs:
+  checks:
+    name: ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: before
+            fails: ""
+          - version: first-port
+            fails: c03 c06 c07 c08 c13 d01 d03 h01 p01 p02 p03 p04
+          - version: after
+            fails: d01 d02 d03
+    env:
+      CASE36_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: cases/36-monolith-to-events-with-debezium/requirements.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: PostgreSQL 16 of the runner with logical decoding, the roles and a database
+        run: |
+          sudo systemctl start postgresql.service
+          pg_isready --timeout=30
+          db/setup.sh
+          psql postgresql://shop:shop@localhost:5432/shop -Atc "select version()"
+      - uses: actions/cache@v4
+        if: matrix.version != 'before'
+        with:
+          path: cases/36-monolith-to-events-with-debezium/.tools
+          key: case-36-tools-${{ hashFiles('cases/36-monolith-to-events-with-debezium/pipeline/install.sh') }}
+      - name: Kafka and Kafka Connect with the Debezium plugin, as local processes
+        if: matrix.version != 'before'
+        run: |
+          pipeline/start.sh
+          java -version
+          curl -s localhost:8083/
+          curl -s "localhost:8083/connector-plugins" | python -m json.tool
+      - name: Checks (green only if exactly the expected ones fail)
+        run: |
+          ./run.sh ${{ matrix.version }} || true
+          scripts/expect.py ${{ matrix.fails }}
+      - name: The first day against the old application
+        if: matrix.version != 'before'
+        run: ./run.sh day ${{ matrix.version }}
+      - name: Logs
+        if: failure()
+        run: tail -n 200 .run/logs/connect.out .run/logs/consumer-*.log || true
