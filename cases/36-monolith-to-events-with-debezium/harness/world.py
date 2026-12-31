@@ -19,7 +19,7 @@ from confluent_kafka.admin import AdminClient, NewTopic
 ROOT = Path(__file__).resolve().parent.parent
 ADMIN = "postgresql://debezium:debezium@localhost:5432/shop"
 CONNECT = "http://localhost:8083"
-BROKER = {"bootstrap.servers": "localhost:9092"}
+BROKER = {"bootstrap.servers": "127.0.0.1:9092"}
 SERVICES = ("shipping", "loyalty", "mail")
 LONG = 20  # seconds a check waits for something that has to happen
 

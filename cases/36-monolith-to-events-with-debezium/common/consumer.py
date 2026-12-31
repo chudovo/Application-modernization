@@ -14,7 +14,7 @@ PREFIX = os.environ.get("PIPELINE_PREFIX", "shop")
 
 def run(service, topics, handle):
     consumer = Consumer({
-        "bootstrap.servers": "localhost:9092",
+        "bootstrap.servers": "127.0.0.1:9092",
         "group.id": f"{PREFIX}-{service}",
         "auto.offset.reset": "earliest",
         "enable.auto.commit": False,
