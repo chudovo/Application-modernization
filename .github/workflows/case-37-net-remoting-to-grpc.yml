@@ -38,9 +38,9 @@ jobs:
       - name: .NET Remoting, server and client on .NET Framework 4.8 - all 27 checks pass
         run: scripts/check.ps1 remoting net48
       - name: gRPC, finished version, called by the .NET Framework 4.8 client - 24 pass, the 3 differences fail
-        run: scripts/check.ps1 after net48 -Expect D1,D2,D3
+        run: scripts/check.ps1 after net48 -Expect "D1,D2,D3"
       - name: gRPC, finished version, called by a .NET 10 client - 24 pass, the 3 differences fail
-        run: scripts/check.ps1 after net10.0 -Expect D1,D2,D3
+        run: scripts/check.ps1 after net10.0 -Expect "D1,D2,D3"
       - name: gRPC, first port - fails the checks the README lists
         run: scripts/check.ps1 first-port net10.0 -Expect $env:FIRST_PORT_FAILS -MayFail $env:FIRST_PORT_MAY_FAIL
       - name: gRPC, first port, called by the .NET Framework 4.8 client

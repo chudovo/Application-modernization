@@ -1,7 +1,7 @@
 # Starts one of the three servers, runs the checks and the timings against it with the given client, stops the server.
 #   scripts/check.ps1 remoting   net48
-#   scripts/check.ps1 after      net48   -Expect D1,D2,D3
-#   scripts/check.ps1 first-port net10.0 -Expect N1,... -MayFail E1,E2
+#   scripts/check.ps1 after      net48   -Expect "D1,D2,D3"
+#   scripts/check.ps1 first-port net10.0 -Expect "N1,..." -MayFail "E1,E2"
 param(
     [Parameter(Mandatory)][ValidateSet("remoting", "first-port", "after")][string]$Target,
     [ValidateSet("net48", "net10.0")][string]$Client = "net10.0",
