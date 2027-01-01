@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- IWarehouse over gRPC, for the .NET Framework client that exists and for whatever replaces it. -->
+  <PropertyGroup>
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
+    <LangVersion>12</LangVersion>
+    <RootNamespace>Warehouse.Client</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\contracts\Warehouse.Contracts\Warehouse.Contracts.csproj" />
+    <PackageReference Include="Google.Protobuf" Version="3.37.1" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageReference Include="Grpc.Tools" Version="2.86.0" PrivateAssets="All" />
+    <Protobuf Include="Protos\warehouse.proto" GrpcServices="Both" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <!-- HTTP/2 on .NET Framework comes from WinHTTP: Windows Server 2019 or Windows 11 and later, TLS only. -->
+    <PackageReference Include="System.Net.Http.WinHttpHandler" Version="10.0.16" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

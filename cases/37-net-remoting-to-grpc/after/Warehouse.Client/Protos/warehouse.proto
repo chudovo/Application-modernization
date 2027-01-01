@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package warehouse.v1;
+
+option csharp_namespace = "Warehouse.Wire";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+service WarehouseApi {
+  rpc Find (ArticleRequest) returns (FindReply);
+  rpc Search (SearchRequest) returns (SearchReply);
+  rpc Quote (QuoteRequest) returns (QuoteReply);
+  rpc Reserve (ReserveRequest) returns (Reservation);
+  rpc Reservations (google.protobuf.Empty) returns (ReservationList);
+  // Was: a listener object the client passed to Subscribe. The first message confirms the subscription.
+  rpc Watch (google.protobuf.Empty) returns (stream StockEvent);
+  // Was: a [OneWay] method. The server queues the entry and answers at once.
+  rpc Audit (AuditRequest) returns (google.protobuf.Empty);
+  rpc AuditTrail (google.protobuf.Empty) returns (AuditTrailReply);
+  // Was: byte[] as a return value. A message has a size limit (4 MB by default), a stream has none.
+  rpc DataSheet (ArticleRequest) returns (stream Chunk);
+}
+
+// Was: an object on the server the client held a reference to. Now the client holds an id.
+service PickListApi {
+  rpc Open (OpenRequest) returns (PickListRef);
+  rpc Add (AddRequest) returns (google.protobuf.Empty);
+  rpc Summary (PickListRef) returns (PickSummary);
+  rpc Commit (PickListRef) returns (ReservationList);
+  rpc Discard (PickListRef) returns (google.protobuf.Empty);
+}
+
+// System.Decimal: the digits and the number of decimal places. 10.50 stays 10.50.
+message Decimal {
+  sint64 unscaled = 1;
+  uint32 scale = 2;
+}
+
+// A calendar day. A Timestamp is a moment in UTC and would move the day by the offset of whoever converts it.
+message Date {
+  int32 year = 1;
+  int32 month = 2;
+  int32 day = 3;
+}
+
+message Article {
+  string number = 1;
+  string name = 2;
+  Decimal price = 3;
+  int32 available = 4;
+  Date available_from = 5;
+  optional string remark = 6; // optional: null and "" are two different answers
+  Bundle bundle = 7;          // set: the article is a BundleArticle
+}
+
+message Bundle {
+  repeated string components = 1;
+}
+
+message ArticleRequest { string number = 1; }
+message FindReply { Article article = 1; } // not set: no such article
+message SearchRequest { string text = 1; int32 max = 2; }
+message SearchReply { repeated Article articles = 1; int32 total = 2; }
+message QuoteRequest { string number = 1; int32 quantity = 2; }
+message QuoteReply { Decimal amount = 1; }
+message ReserveRequest { string number = 1; int32 quantity = 2; }
+
+message Reservation {
+  int32 number = 1;
+  string article = 2;
+  int32 quantity = 3;
+  string reserved_by = 4;
+  google.protobuf.Timestamp at = 5;
+}
+
+message ReservationList { repeated Reservation reservations = 1; }
+
+message StockEvent {
+  oneof kind {
+    Subscribed subscribed = 1;
+    StockChanged changed = 2;
+  }
+}
+message Subscribed {}
+message StockChanged { string number = 1; int32 available = 2; }
+
+message AuditRequest { string text = 1; }
+message AuditTrailReply { repeated string entries = 1; }
+message Chunk { bytes data = 1; }
+
+message OpenRequest { string customer = 1; }
+message PickListRef { string id = 1; }
+message AddRequest { string id = 1; string number = 2; int32 quantity = 3; }
+
+// A graph with a back reference and shared objects does not fit a tree of messages:
+// every article is sent once, the lines refer to it by position, the client puts the graph together again.
+message PickSummary {
+  string customer = 1;
+  repeated Article articles = 2;
+  repeated PickLine lines = 3;
+  Decimal total = 4;
+}
+message PickLine { int32 article = 1; int32 quantity = 2; }

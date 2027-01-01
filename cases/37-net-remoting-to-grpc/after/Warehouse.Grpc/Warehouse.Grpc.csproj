@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Warehouse.Grpc</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Grpc.AspNetCore" Version="2.85.0" />
+    <!-- The messages, the service base classes and the conversions are built once, in the client library. -->
+    <ProjectReference Include="..\Warehouse.Client\Warehouse.Client.csproj" />
+  </ItemGroup>
+</Project>

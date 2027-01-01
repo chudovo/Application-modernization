@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package warehouse;
+
+option csharp_namespace = "Warehouse.FirstPort.Wire";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// The first port: one rpc for every method of IWarehouse and IPickList, one message for every class,
+// each field with the type that looked closest.
+service WarehouseService {
+  rpc Find (ArticleRequest) returns (Article);
+  rpc Search (SearchRequest) returns (SearchReply);
+  rpc Quote (QuoteRequest) returns (QuoteReply);
+  rpc Reserve (ReserveRequest) returns (Reservation);
+  rpc Reservations (google.protobuf.Empty) returns (ReservationList);
+  rpc Subscribe (google.protobuf.Empty) returns (stream StockChange);
+  rpc Audit (AuditRequest) returns (google.protobuf.Empty);
+  rpc AuditTrail (google.protobuf.Empty) returns (AuditTrailReply);
+  rpc DataSheet (ArticleRequest) returns (DataSheetReply);
+
+  rpc OpenPickList (OpenRequest) returns (PickListId);
+  rpc AddLine (AddRequest) returns (google.protobuf.Empty);
+  rpc Summary (PickListId) returns (PickSummary);
+  rpc Commit (PickListId) returns (ReservationList);
+  rpc Discard (PickListId) returns (google.protobuf.Empty);
+}
+
+message Article {
+  string number = 1;
+  string name = 2;
+  double price = 3;
+  int32 available = 4;
+  google.protobuf.Timestamp available_from = 5;
+  string remark = 6;
+}
+
+message ArticleRequest { string number = 1; }
+message SearchRequest { string text = 1; int32 max = 2; }
+message SearchReply { repeated Article articles = 1; int32 total = 2; }
+message QuoteRequest { string number = 1; int32 quantity = 2; }
+message QuoteReply { double amount = 1; }
+message ReserveRequest { string number = 1; int32 quantity = 2; }
+
+message Reservation {
+  int32 number = 1;
+  string article = 2;
+  int32 quantity = 3;
+  string reserved_by = 4;
+  google.protobuf.Timestamp at = 5;
+}
+
+message ReservationList { repeated Reservation reservations = 1; }
+message StockChange { string number = 1; int32 available = 2; }
+message AuditRequest { string text = 1; }
+message AuditTrailReply { repeated string entries = 1; }
+message DataSheetReply { bytes data = 1; }
+
+message OpenRequest { string customer = 1; }
+message PickListId { string id = 1; }
+message AddRequest { string id = 1; string number = 2; int32 quantity = 3; }
+message PickSummary { string customer = 1; repeated PickLine lines = 2; double total = 3; }
+message PickLine { Article article = 1; int32 quantity = 2; }

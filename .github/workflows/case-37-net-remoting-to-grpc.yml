@@ -1,0 +1,71 @@
+name: case-37 .NET Remoting to gRPC
+
+on:
+  push:
+    paths: ["cases/37-net-remoting-to-grpc/**", ".github/workflows/case-37-net-remoting-to-grpc.yml"]
+  pull_request:
+    paths: ["cases/37-net-remoting-to-grpc/**"]
+  workflow_dispatch:
+
+env:
+  DOTNET_NOLOGO: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  FIRST_PORT_FAILS: N1,N2,M1,T1,P1,G1,G2,X1,X2,S1,U1,L2,O1,O2,B1,D2
+  FIRST_PORT_MAY_FAIL: E1,E2
+
+jobs:
+  windows:
+    name: The remoted server, the first port and the finished gRPC server on Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: cases/37-net-remoting-to-grpc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: A time zone that is not UTC (a calendar day sent as a time stamp moves only then)
+        run: tzutil /s "W. Europe Standard Time"
+      - name: Build the three servers and the checks for .NET Framework 4.8 and .NET 10
+        run: |
+          dotnet build before/Warehouse.Server -c Release --nologo; if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet build first-port/Warehouse.Grpc -c Release --nologo; if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet build after/Warehouse.Grpc -c Release --nologo; if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet build checks -c Release --nologo; if ($LASTEXITCODE -ne 0) { exit 1 }
+          "Windows: " + (Get-CimInstance Win32_OperatingSystem).Caption + " " + (Get-CimInstance Win32_OperatingSystem).Version + ", .NET Framework release " + (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full").Release + ", .NET SDK " + (dotnet --version) + ", time zone " + (Get-TimeZone).Id
+      - name: .NET Remoting, server and client on .NET Framework 4.8 - all 27 checks pass
+        run: scripts/check.ps1 remoting net48
+      - name: gRPC, finished version, called by the .NET Framework 4.8 client - 24 pass, the 3 differences fail
+        run: scripts/check.ps1 after net48 -Expect D1,D2,D3
+      - name: gRPC, finished version, called by a .NET 10 client - 24 pass, the 3 differences fail
+        run: scripts/check.ps1 after net10.0 -Expect D1,D2,D3
+      - name: gRPC, first port - fails the checks the README lists
+        run: scripts/check.ps1 first-port net10.0 -Expect $env:FIRST_PORT_FAILS -MayFail $env:FIRST_PORT_MAY_FAIL
+      - name: gRPC, first port, called by the .NET Framework 4.8 client
+        run: scripts/check.ps1 first-port net48 -Expect $env:FIRST_PORT_FAILS -MayFail $env:FIRST_PORT_MAY_FAIL
+
+  linux:
+    name: The finished gRPC server and the first port on Linux
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cases/37-net-remoting-to-grpc
+    env:
+      TZ: Europe/Berlin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: |
+          dotnet build first-port/Warehouse.Grpc -c Release --nologo
+          dotnet build after/Warehouse.Grpc -c Release --nologo
+          dotnet build checks -c Release --nologo -f net10.0
+          echo "$(lsb_release -ds), .NET SDK $(dotnet --version), time zone $TZ"
+      - name: gRPC, finished version - 24 pass, the 3 differences fail
+        run: scripts/check.sh after D1,D2,D3
+      - name: gRPC, first port - fails the checks the README lists
+        run: scripts/check.sh first-port "$FIRST_PORT_FAILS" "$FIRST_PORT_MAY_FAIL"

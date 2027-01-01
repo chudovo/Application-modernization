@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- One set of checks, written against IWarehouse. Built for .NET Framework (the client that exists) and for .NET 10. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net48;net10.0</TargetFrameworks>
+    <LangVersion>12</LangVersion>
+    <RootNamespace>Warehouse.Checks</RootNamespace>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <NoWarn>$(NoWarn);SYSLIB0010</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\contracts\Warehouse.Contracts\Warehouse.Contracts.csproj" />
+    <ProjectReference Include="..\first-port\Warehouse.FirstPort.Client\Warehouse.FirstPort.Client.csproj" />
+    <ProjectReference Include="..\after\Warehouse.Client\Warehouse.Client.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Runtime.Remoting" />
+  </ItemGroup>
+</Project>
